@@ -95,8 +95,9 @@ form.plf button{grid-column:auto;padding:0 18px}
 .score b{font-size:26px;line-height:1;display:block}
 .score span{font-size:13px;color:var(--mute)}
 .why{margin:10px 0 0;font-size:14.5px}
-details{margin-top:8px}
-summary{cursor:pointer;color:var(--mute);font-size:14px;min-height:32px;display:flex;align-items:center}
+.profbox{margin-top:12px;padding:12px;border-radius:14px;background:var(--bg)}
+.profbox h3{margin:0;font-size:16px;font-weight:700}
+.profbox .why{margin-top:4px}
 .prof{width:100%;max-width:420px;height:auto;display:block;margin-top:6px;color:var(--ink)}
 .note{font-size:13.5px;color:var(--mute);margin-top:22px;line-height:1.55}
 .note h2{font-size:18px;color:var(--ink);margin:18px 0 6px}
@@ -120,7 +121,7 @@ form button{grid-column:1/-1;min-height:44px;border:0;border-radius:10px;backgro
 .sc b{display:block;font-size:22px;font-weight:800;line-height:1;margin-bottom:2px}
 .sc.t5 b{color:var(--s5)}.sc.t4 b{color:var(--s4)}.sc.t3 b{color:var(--s3)}.sc.t2 b{color:var(--s2)}.sc.t1 b{color:var(--s1)}
 .sc.big{min-width:70px}.sc.big b{font-size:28px}
-.exp{padding:0 14px 14px 62px}
+.exp{padding:0 14px 14px}
 .row[aria-expanded=true]{background:light-dark(#f6f9fc,#1b2b44)}
 .skel{height:84px;border-radius:16px;background:var(--card);opacity:.6}
 @media(prefers-reduced-motion:no-preference){.skel{animation:p 1.2s infinite alternate}@keyframes p{to{opacity:.25}}}
@@ -457,9 +458,9 @@ const cloudPill=c=>pill(`Mây ${Math.round(c)}%`,c<=20?"ok":c<=50?"mid":"bad");
 function chip(lab,sub,v,on,attr,noBar){return `<button type="button" class="chip" ${attr} aria-pressed="${on}">${lab}<small>${sub}</small>${noBar?"":`<i class="${v==null?"":"t"+tier(v)[0]}"></i>`}</button>`}
 const chipRow=(label,html)=>html?`<div class="chips2" role="group" aria-label="${label}">${html}</div>`:"";
 // Phần "Mây nằm ở độ cao nào?" (giữ nguyên như trước)
-function profBlock(mid,H){return `<details><summary>Mây nằm ở độ cao nào?</summary><p class="why">${esc(profSay(mid.prof,H))}</p>${profSvg(mid.prof,H)}
+function profBlock(mid,H){return `<div class="profbox"><h3>Mây nằm ở độ cao nào?</h3><p class="why">${esc(profSay(mid.prof,H))}</p>${profSvg(mid.prof,H)}
     <div class="sub">Màu trắng đậm là mây (độ ẩm từ 95%), xám nhạt là không khí ẩm dễ thành sương, xanh nhạt là khô. Vạch vàng là chỗ bạn đứng${profParts(mid.prof,H).inv?", vạch cam đứt là lớp ấm giữ mây lại":""}. Phủ cả bầu trời: mây thấp (dưới 2 km) ${Math.round(mid.c.low??0)}%, mây giữa (2 đến 6 km) ${Math.round(mid.c.mid??0)}%, mây cao (trên 6 km) ${Math.round(mid.c.high??0)}%. Gió ở chỗ đứng ${Math.round(mid.c.wS)} km/h.</div>
-    </details>`}
+    </div>`}
 function midOf(d){const top=Object.entries(d.models).sort((a,b)=>b[1].score-a[1].score);return top[Math.floor(top.length/2)][1]}
 function cardHtml(title,sub,d,md,D,H,del){
   if(d.mean==null)return `<div class="spot"><div class="name">${esc(title)}</div><div class="sub">Không đủ số liệu tầng cao.</div></div>`;
@@ -498,7 +499,7 @@ function render(){
     const pills=pill(`Cao ${sp.h.toLocaleString("vi-VN")} m`)+pill(dist(sp.lat,sp.lon))+pill(md.when(D));
     return `<button type="button" class="row" data-pk="${esc(sp.n)}" aria-expanded="${open}">${rank(i+1,d.mean)}<span><span class="t">${esc(sp.n)}<small>${esc(sp.a)}</small></span><span class="w">${why}</span><span class="pills">${pills}</span></span>${sc(d.mean)}</button>`+
       (open&&d.mean!=null?`<div class="exp">${profBlock(midOf(d),sp.h)}${s.dem!=null?`<div class="sub">Địa hình mô hình ở tọa độ này cao ${Math.round(s.dem)} m.</div>`:""}${sp.mine?`<button class="del" type="button" data-del="${esc(sp.n)}">Xóa điểm này</button>`:""}</div>`:"")}).join("")}</div>
-    <div class="sub">Bấm một đỉnh để xem mây nằm ở độ cao nào.</div>`}
+    <div class="sub">Bấm một đỉnh khác để xem mây nằm ở độ cao nào ở đỉnh đó.</div>`}
 function renderStars(md,sp){
   const date=addDay(tonight(),nnight),D=pdata.days.find(x=>x.date===date),[a,b]=[nightName(nnight,date),date.slice(8,10).replace(/^0/,"")+"/"+(+date.slice(5,7))];
   const card=D?cardHtml(`${a==="Đêm nay"||a==="Đêm mai"?a:"Đêm "+a} ${b} ở chỗ bạn`,esc(md.when(D)),D.modes[mode],md,D,sp.h)
@@ -941,7 +942,7 @@ $("list").addEventListener("click",e=>{if(e.target.closest("[data-gps]")){gpsNot
   const np=e.target.closest("[data-np]");if(np){const c=near&&near.list[+np.dataset.np];if(c){choose({n:c.n,a:c.ty,lat:c.lat,lon:c.lon,h:c.h||null});window.scrollTo(0,0)}return}
   if(e.target.closest("[data-nmore]")){nearAll=!nearAll;render();return}
   {const b=e.target.closest("[data-pd]");if(b){pday=+b.dataset.pd;render();window.scrollTo({top:0,behavior:"smooth"});return}}
-  {const b=e.target.closest("[data-pk]");if(b&&!e.target.closest("summary,details")){const n=b.dataset.pk;peakOpen=b.getAttribute("aria-expanded")==="true"?"":n;render();return}}
+  {const b=e.target.closest("[data-pk]");if(b&&!e.target.closest(".profbox")){const n=b.dataset.pk;peakOpen=b.getAttribute("aria-expanded")==="true"?"":n;render();return}}
   const g=e.target.closest("[data-go]");if(g){if(g.dataset.sb)msel=g.dataset.sb;setMode(+g.dataset.go);return}
   const b=e.target.closest("[data-del]");if(!b)return;custom=custom.filter(c=>c.n!==b.dataset.del);try{localStorage.setItem("bm-custom",JSON.stringify(custom))}catch(_){}drawPicker();load()});
 $("add").addEventListener("submit",e=>{e.preventDefault();const f=new FormData(e.target);
