@@ -201,7 +201,8 @@ function reasonClear(c){
   if(c.block>0.5)out.push(`ngay trên chỗ đứng ẩm ${pc(c.rhNear)}, dễ có mây`);
   const cov=0.6*c.mid+0.35*c.high;
   out.push(cov<15?"ít mây tầng giữa và tầng cao":`mây tầng giữa ${pc(c.mid)}, tầng cao ${pc(c.high)}`);
-  if(c.rhS>85)out.push(`không khí ẩm ${pc(c.rhS)}, nhìn xa dễ mờ`);
+  if(c.rhS>85&&c.s>=0.6)out.push(`không khí ẩm ${pc(c.rhS)}, nhìn xa dễ mờ`);
+  else if(c.rhS>85)out.push("nhìn xa dễ mờ");
   else if(c.rhS<65)out.push(`không khí khô ${pc(c.rhS)}, nhìn xa tốt`);
   return out.join(", ")}
 function reasonStars(c){
