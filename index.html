@@ -51,6 +51,10 @@ form.plf button{grid-column:auto;padding:0 18px}
 .plhead{font-size:15px;color:var(--mute)}
 .plhead b{color:var(--ink);font-size:17px}
 .locask{display:grid;gap:8px;justify-items:start;margin:8px 0 10px}
+.gpsbox{display:grid;gap:4px;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:10px;font-size:14px;line-height:1.45}
+.gpsbox.err{border-color:#e07a3a;background:light-dark(#fff4ec,#3a2418)}
+.gpsbox b{font-size:15px}
+.gpsbox .act{display:flex;gap:8px;margin-top:6px}
 .ov{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
 .row{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:12px;align-items:center;padding:13px 14px;width:100%;background:none;border:0;border-top:1px solid var(--line);color:inherit;font:inherit;text-align:start;cursor:pointer}
 .row:first-child{border-top:0}
@@ -412,7 +416,7 @@ function render(){
     const sp=pdata.spot;const from=defaultDayOf(pdata.days);
     $("upd").textContent=pdata.at;
     drawDays();
-    $("list").innerHTML=pdata.days.slice(from).map(D=>{const d=D.modes[mode];const [a,b]=dayLabel(D.date);
+    $("list").innerHTML=gpsBox(true)+pdata.days.slice(from).map(D=>{const d=D.modes[mode];const [a,b]=dayLabel(D.date);
       return cardHtml(+b.split("/")[0],colOf(d),`${a} ${b}`,esc(md.when(D)),"",d,md,D,sp.h)}).join("");
     return}
   if(!data)return;
@@ -488,6 +492,18 @@ async function loadPlace(force){
     extras(p,my,force);
   }catch(e){if(my!==preq||!isPlace())return;showErr(e)}}
 // ---- Tổng quan "Hôm nay" ----
+const GPSMSG={denied:"Trang chưa được phép dùng vị trí. Trên iPhone: Cài đặt › Quyền riêng tư & Bảo mật › Dịch vụ định vị, bật lên và cho Safari (hoặc trình duyệt bạn dùng) quyền Khi dùng ứng dụng. Trên Android: bấm biểu tượng cạnh địa chỉ trang › Quyền › Vị trí › Cho phép.",
+ none:"Trình duyệt này không cho trang lấy vị trí. Nếu bạn đang mở trong Zalo, Messenger hay Facebook, hãy mở bằng Safari hoặc Chrome.",
+ unavail:"Máy chưa xác định được vị trí. Kiểm tra đã bật định vị (GPS) trong cài đặt của máy chưa, rồi thử lại.",
+ timeout:"Lấy vị trí lâu quá nên đã dừng. Bật wifi hoặc ra chỗ thoáng rồi thử lại.",
+ fail:"Có lỗi khi lấy vị trí. Thử lại sau một lúc."};
+function gpsBox(onlyErr){
+  if(gpsNote==="busy")return `<div class="gpsbox"><span>Đang lấy vị trí hiện tại…</span></div>`;
+  if(gpsNote){const cur=place.gps?"Đang xem vị trí lấy được lần trước.":`Đang xem ${esc(place.n)}. Bấm Đổi chỗ để tìm theo tên.`;
+    return `<div class="gpsbox err" role="alert"><b>Không lấy được vị trí hiện tại</b><span>${GPSMSG[gpsNote]||GPSMSG.fail}</span><span>${cur}</span>
+      <span class="act"><button type="button" class="gps" data-gps>Thử lại</button><button type="button" class="gps" data-gpsx>Đóng</button></span></div>`}
+  if(onlyErr||place.gps)return "";
+  return `<div class="locask"><button type="button" class="gps" data-gps>Dùng vị trí hiện tại của tôi</button></div>`}
 let gpsNote=false,pextra=null,spErr=false;
 function gps(fail){
   try{localStorage.setItem("bm-gps-asked","1")}catch(_){}
@@ -577,10 +593,7 @@ function renderOverview(){
   const best=scored[0];
   const lead=best&&best.v>=50?`Đáng xem nhất ${dLab.toLowerCase()} ở đây: <b>${best.md.name.toLowerCase()}</b> (${best.tl.toLowerCase()}).`
     :`${isToday&&past.length?"Phần còn lại của hôm nay":dLab} ở đây chưa có gì nổi bật. Từng mục ở dưới.`;
-  const why=gpsNote==="denied"?"Trang chưa được phép dùng vị trí. Bấm nút dưới, hoặc mở cài đặt của trình duyệt (trên iPhone: Cài đặt › Quyền riêng tư › Dịch vụ định vị) cho phép lại."
-    :gpsNote==="none"?"Trình duyệt này không cho trang lấy vị trí. Nếu bạn đang mở trong Zalo, Messenger hay Facebook, hãy mở bằng Safari hoặc Chrome."
-    :gpsNote?"Chưa lấy được vị trí, thử lại hoặc bấm tên địa điểm ở trên để tìm theo tên.":"";
-  const note=place.gps?"":`<div class="locask">${why?`<div class="sub">${why}</div>`:""}<button type="button" class="gps" data-gps>Dùng vị trí hiện tại của tôi</button></div>`;
+  const note=gpsBox();
   $("list").innerHTML=note+`<div class="best">${lead}</div><div class="ov">${rows.concat(past).join("")}</div>
     <div class="sub">Chọn ngày ở trên để xem ngày khác. Bấm một mục để xem cả 5 ngày của mục đó. Không khí: dữ liệu Copernicus CAMS qua Open-Meteo.</div>`}
 // ---- Tìm địa điểm: bỏ dấu cũng được, bỏ chữ xã/huyện/tỉnh..., dán tọa độ cũng được; hỏi hai nguồn rồi gộp
@@ -640,9 +653,10 @@ $("plQuick").addEventListener("click",e=>{const b=e.target.closest("[data-q]");i
 $("plGps").addEventListener("click",()=>{
   if(!navigator.geolocation){$("plRes").innerHTML='<span class="sub">Máy này không cho lấy vị trí.</span>';return}
   $("plRes").innerHTML='<span class="sub">Đang lấy vị trí…</span>';
-  gps(()=>{$("plRes").innerHTML='<span class="sub">Không lấy được vị trí. Hãy cho phép trang dùng vị trí, hoặc tìm theo tên.</span>'})});
+  gps(err=>{gpsFail(err);$("plRes").innerHTML=`<span class="sub"><b>Không lấy được vị trí hiện tại.</b> ${GPSMSG[gpsNote]||GPSMSG.fail} Hoặc tìm theo tên ở trên.</span>`})});
 $("reload").addEventListener("click",()=>{coolUntil=0;isPlace()?loadPlace(true):load(true)});
-$("list").addEventListener("click",e=>{if(e.target.closest("[data-gps]")){gpsNote=false;e.target.closest("[data-gps]").textContent="Đang lấy vị trí…";gps(gpsFail);return}
+$("list").addEventListener("click",e=>{if(e.target.closest("[data-gps]")){gpsNote="busy";render();gps(gpsFail);return}
+  if(e.target.closest("[data-gpsx]")){gpsNote=false;render();return}
   const g=e.target.closest("[data-go]");if(g){setMode(+g.dataset.go);return}
   const b=e.target.closest("[data-del]");if(!b)return;custom=custom.filter(c=>c.n!==b.dataset.del);try{localStorage.setItem("bm-custom",JSON.stringify(custom))}catch(_){}drawPicker();load()});
 $("add").addEventListener("submit",e=>{e.preventDefault();const f=new FormData(e.target);
@@ -650,8 +664,8 @@ $("add").addEventListener("submit",e=>{e.preventDefault();const f=new FormData(e
   if(!c.n||!(Math.abs(c.lat)<=90)||!(Math.abs(c.lon)<=180)||!(c.h>0&&c.h<9000))return;
   custom.push(c);try{localStorage.setItem("bm-custom",JSON.stringify(custom))}catch(_){}e.target.reset();drawPicker();load()});
 drawModes();drawDays();drawPicker();if(isPlace())loadPlace();else load();
-const gpsFail=err=>{if(place.gps)return;gpsNote=err&&err.code===1?"denied":err&&err.code===-1?"none":"fail";if(mode<0)render()};
-if(askGps&&mode<0)gps(gpsFail);
+const gpsFail=err=>{const c=err&&err.code;gpsNote=c===1?"denied":c===-1?"none":c===2?"unavail":c===3?"timeout":"fail";if(isPlace())render()};
+if(askGps&&mode<0){gpsNote="busy";gps(gpsFail)}
 }
 </script>
 </body>
