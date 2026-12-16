@@ -28,6 +28,18 @@ main{max-width:900px;margin:0 auto;padding:0 16px 40px}
 .days button small{display:block;font-weight:400;color:var(--mute);font-size:13px}
 .days button[aria-pressed=true]{background:var(--acc);color:#1b1206}
 .days button[aria-pressed=true] small{color:#3b2a10}
+.days button.pick{background:var(--acc);color:#1b1206;text-align:start}
+.days button.pick small{color:#3b2a10}
+.place{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px;display:grid;gap:10px}
+.place[hidden]{display:none}
+form.plf{grid-template-columns:minmax(0,1fr) auto;margin:0}
+form.plf button{grid-column:auto;padding:0 18px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button,.gps{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:8px 12px;min-height:40px;font:14px "Be Vietnam Pro",sans-serif;cursor:pointer;text-align:start}
+.chips button small{color:var(--mute);font-size:13px}
+.gps{justify-self:start;font-weight:600}
+.plhead{font-size:15px;color:var(--mute)}
+.plhead b{color:var(--ink);font-size:17px}
 .meta{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;color:var(--mute);font-size:14px;margin-bottom:10px}
 .meta button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 12px;min-height:40px;font:inherit;cursor:pointer}
 .list{display:grid;gap:10px}
@@ -71,7 +83,14 @@ form button{grid-column:1/-1;min-height:44px;border:0;border-radius:10px;backgro
 </svg>
 </header>
 <main>
-<div class="days" id="days" role="group" aria-label="Chọn ngày"></div>
+<div class="days" id="days" role="group" aria-label="Chọn ngày hoặc địa điểm"></div>
+<div class="place" id="place" hidden>
+<form id="plForm" class="plf" role="search"><input id="plQ" name="q" placeholder="Tìm địa điểm, vd Sa Pa, Đà Lạt" autocomplete="off" aria-label="Tên địa điểm"><button type="submit">Tìm</button></form>
+<div id="plRes" class="chips"></div>
+<button type="button" id="plGps" class="gps">Dùng vị trí hiện tại</button>
+<div class="sub">Hoặc chọn nhanh:</div>
+<div id="plQuick" class="chips"></div>
+</div>
 <div class="meta"><span id="upd">Đang tải dự báo…</span><button id="reload" type="button">Tải lại</button></div>
 <div class="list" id="list"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
 
@@ -87,6 +106,7 @@ form button{grid-column:1/-1;min-height:44px;border:0;border-radius:10px;backgro
 </form>
 
 <h2>Cách chấm điểm</h2>
+<p>Biển mây xếp hạng các đỉnh có sẵn. Bình minh, hoàng hôn, trời trong và ngắm sao xem 5 ngày tới cho một địa điểm bạn chọn (tìm theo tên, vị trí hiện tại, hoặc một đỉnh có sẵn). Với địa điểm tìm theo tên, độ cao chỗ đứng lấy theo bản đồ địa hình.</p>
 <p>Trang lấy dự báo theo giờ của ba mô hình (ECMWF, GFS, ICON) ở các tầng khí quyển, quy ra độ cao thật so với chỗ đứng của bạn, chấm từng mô hình rồi lấy trung bình. Ba mô hình càng lệch nhau thì càng nên dè dặt.</p>
 <p><b>Biển mây</b> (quanh giờ mặt trời mọc): cao khi không khí dưới chỗ đứng rất ẩm (dễ thành mây hoặc sương), còn ngay tại chỗ đứng khô hơn (mình đứng trên mây chứ không ở trong mây), có nghịch nhiệt giữ mây lại dưới thung lũng, gió nhẹ, và trời phía trên ít mây.</p>
 <p><b>Bình minh, hoàng hôn</b> (quanh giờ mặt trời mọc hoặc lặn): màu đẹp nhất khi có mây tầng giữa hoặc tầng cao phủ khoảng nửa bầu trời để bắt nắng, còn chỗ đứng và tầng ngay trên không bị mây che mặt trời. Trời quang hẳn được khoảng 35 điểm vì thấy mặt trời nhưng ít màu; trời u ám thì điểm thấp. Mô hình không thấy mây ở chân trời cách xa vài chục km, nên kiểu này khó đoán nhất.</p>
@@ -293,14 +313,30 @@ function todayStr(){const n=new Date();return `${n.getFullYear()}-${String(n.get
 function dayLabel(date){const d=new Date(date+"T12:00:00");const w=["CN","Th 2","Th 3","Th 4","Th 5","Th 6","Th 7"][d.getDay()];
   const diff=Math.round((d-new Date(todayStr()+"T12:00:00"))/864e5);const L=MODES[mode].lab;
   return [diff===0?L[0]:diff===1?L[1]:w,`${d.getDate()}/${d.getMonth()+1}`]}
-function defaultDay(){
-  if(!data||!data[0].days[0])return 0;
-  return data[0].days[0].date===todayStr()&&new Date().getHours()>=MODES[mode].after?1:0}
+function defaultDayOf(days){
+  if(!days||!days[0])return 0;
+  return days[0].date===todayStr()&&new Date().getHours()>=MODES[mode].after?1:0}
+// Biển mây xếp hạng các đỉnh có sẵn; các kiểu khác xem cho một địa điểm do người dùng chọn
+const isPlace=()=>mode>0;
+const HANOI={n:"Hà Nội",a:"",lat:21.0285,lon:105.8542,h:null};
+let place=null;try{place=JSON.parse(localStorage.getItem("bm-place")||"null")}catch(e){}
+let pickOpen=false;
+if(!place||!Number.isFinite(place.lat)||!Number.isFinite(place.lon)){place=HANOI;pickOpen=true}
+let pdata=null,preq=0,found=[];
+const SKEL='<div class="skel"></div><div class="skel"></div><div class="skel"></div>';
+const stamp=()=>{const n=new Date();return `Cập nhật ${n.getHours()}:${String(n.getMinutes()).padStart(2,"0")}, trung bình ECMWF, GFS, ICON`};
 function drawModes(){
   $("modes").innerHTML=MODES.map((m,i)=>`<button type="button" data-m="${i}" aria-pressed="${i===mode}">${m.name}</button>`).join("")}
 function drawDays(){
+  if(isPlace()){
+    $("days").innerHTML=`<button type="button" class="pick" data-pick aria-expanded="${pickOpen}">${esc(place.n)}<small>Đổi địa điểm</small></button>`;return}
+  if(!data){$("days").innerHTML="";return}
   const dates=data[0].days.map(x=>x.date);
   $("days").innerHTML=dates.map((dt,i)=>{const [a,b]=dayLabel(dt);return `<button type="button" data-d="${i}" aria-pressed="${i===day}">${a}<small>${b}</small></button>`}).join("")}
+function drawPicker(){
+  const box=$("place");box.hidden=!(isPlace()&&pickOpen);if(box.hidden)return;
+  $("plRes").innerHTML=found.map((p,i)=>`<button type="button" data-r="${i}">${esc(p.n)}${p.a?`<small> · ${esc(p.a)}</small>`:""}</button>`).join("");
+  $("plQuick").innerHTML=spots().map((s,i)=>`<button type="button" data-q="${i}">${esc(s.n)}</button>`).join("")}
 function profSvg(prof,H){
   const P=prof.filter(p=>[p.z,p.t,p.rh].every(Number.isFinite)&&p.z>H-1600&&p.z<H+1600).sort((a,b)=>a.z-b.z);
   if(P.length<2)return "";
@@ -316,49 +352,97 @@ function profSvg(prof,H){
   <path d="${line(p=>xr(p.rh))}" fill="none" stroke="#3a7bd5" stroke-width="2.5"/>
   <text x="20" y="${Ht+16}" font-size="11" fill="#e07a3a">nhiệt độ ${tMin.toFixed(0)}…${tMax.toFixed(0)}°C</text>
   <text x="${W/2+10}" y="${Ht+16}" font-size="11" fill="#3a7bd5">độ ẩm 0…100%</text></svg>`}
-function render(){
-  if(!data)return;
-  const md=MODES[mode];
-  const rows=data.map(s=>({s,D:s.days[day]})).filter(x=>x.D).map(x=>({...x,d:x.D.modes[mode]}));
-  rows.sort((a,b)=>(b.d.mean??-1)-(a.d.mean??-1));
-  $("list").innerHTML=rows.map((x,i)=>{
-    const {s,d,D}=x;const sp=s.spot;
-    if(d.mean==null)return `<div class="spot"><div class="name">${esc(sp.n)}</div><div class="sub">Không đủ số liệu tầng cao cho điểm này.</div></div>`;
-    const [tn,tl]=tier(d.mean);const col=`var(--s${tn})`;
-    const top=Object.entries(d.models).sort((a,b)=>b[1].score-a[1].score);
-    const mid=top[Math.floor(top.length/2)][1];
-    const conf=d.spread>35?" · các mô hình lệch nhau nhiều":"";
-    return `<div class="spot"><div class="top"><div class="rank" style="background:${col}">${i+1}</div>
-    <div><div class="name">${esc(sp.n)}</div><div class="sub">${esc(sp.a)} · cao ${sp.h.toLocaleString("vi-VN")} m · ${esc(md.when(D))}</div>
-    <div class="sub">${esc(dist(sp.lat,sp.lon))}${s.dem!=null?` · địa hình ${Math.round(s.dem)} m`:""}</div></div>
+function cardHtml(box,col,title,sub1,sub2,d,md,D,H,del){
+  if(d.mean==null)return `<div class="spot"><div class="name">${esc(title)}</div><div class="sub">Không đủ số liệu tầng cao.</div></div>`;
+  const [,tl]=tier(d.mean);
+  const top=Object.entries(d.models).sort((a,b)=>b[1].score-a[1].score);
+  const mid=top[Math.floor(top.length/2)][1];
+  const conf=d.spread>35?" · các mô hình lệch nhau nhiều":"";
+  return `<div class="spot"><div class="top"><div class="rank" style="background:${col}">${box}</div>
+    <div><div class="name">${esc(title)}</div><div class="sub">${sub1}</div>${sub2?`<div class="sub">${sub2}</div>`:""}</div>
     <div class="score"><b style="color:${col}">${Math.round(d.mean)}</b><span>${tl}</span></div></div>
     <p class="why">${esc(md.why(mid.c))}${conf}.</p>
     <div class="models">${top.map(([k,v])=>`${k} ${Math.round(v.score)}`).join(" · ")}</div>
-    <details><summary>Xem lát cắt khí quyển</summary>${profSvg(mid.prof,sp.h)}
+    <details><summary>Xem lát cắt khí quyển</summary>${profSvg(mid.prof,H)}
     <div class="sub">Dải xám là tầng gần bão hòa (dễ có mây). Đường cam là nhiệt độ: chỗ nào đi lên khi lên cao là nghịch nhiệt. Mây tầng thấp ${Math.round(mid.c.low??0)}%, tầng giữa ${Math.round(mid.c.mid??0)}%, tầng cao ${Math.round(mid.c.high??0)}%, gió ở chỗ đứng ${Math.round(mid.c.wS)} km/h.</div>
-    ${sp.mine?`<button class="del" type="button" data-del="${esc(sp.n)}">Xóa điểm này</button>`:""}</details></div>`}).join("")}
+    ${del||""}</details></div>`}
+const colOf=d=>d.mean==null?"var(--s1)":`var(--s${tier(d.mean)[0]})`;
+function render(){
+  const md=MODES[mode];
+  if(isPlace()){
+    if(!pdata)return;
+    const sp=pdata.spot;const from=defaultDayOf(pdata.days);
+    $("upd").textContent=pdata.at;
+    const head=`<div class="plhead"><b>${esc(sp.n)}</b>${sp.a?` · ${esc(sp.a)}`:""} · cao ${sp.h.toLocaleString("vi-VN")} m${place.h==null?" (theo bản đồ địa hình)":""}${Math.hypot(sp.lat-HN[0],sp.lon-HN[1])>0.05?` · ${esc(dist(sp.lat,sp.lon))}`:""}</div>`;
+    $("list").innerHTML=head+pdata.days.slice(from).map(D=>{const d=D.modes[mode];const [a,b]=dayLabel(D.date);
+      return cardHtml(+b.split("/")[0],colOf(d),`${a} ${b}`,esc(md.when(D)),"",d,md,D,sp.h)}).join("");
+    return}
+  if(!data)return;
+  $("upd").textContent=data.at;
+  const rows=data.list.map(s=>({s,D:s.days[day]})).filter(x=>x.D).map(x=>({...x,d:x.D.modes[mode]}));
+  rows.sort((a,b)=>(b.d.mean??-1)-(a.d.mean??-1));
+  $("list").innerHTML=rows.map((x,i)=>{const {s,d,D}=x;const sp=s.spot;
+    return cardHtml(i+1,colOf(d),sp.n,`${esc(sp.a)} · cao ${sp.h.toLocaleString("vi-VN")} m · ${esc(md.when(D))}`,
+      `${esc(dist(sp.lat,sp.lon))}${s.dem!=null?` · địa hình ${Math.round(s.dem)} m`:""}`,d,md,D,sp.h,
+      sp.mine?`<button class="del" type="button" data-del="${esc(sp.n)}">Xóa điểm này</button>`:"")}).join("")}
+function showErr(e){$("list").innerHTML=`<div class="err">Không tải được dự báo (${esc(e.message)}). Kiểm tra mạng rồi bấm Tải lại.</div>`;$("upd").textContent=""}
 async function load(){
-  $("upd").textContent="Đang tải dự báo…";
   const list=spots();const my=++req;
+  if(!isPlace())$("upd").textContent="Đang tải dự báo…";
   try{
     const r=await fetch(url(list));if(!r.ok)throw new Error("HTTP "+r.status);
     let j=await r.json();if(my!==req)return;if(!Array.isArray(j))j=[j];
-    data=j.map((x,i)=>({spot:list[i],dem:x.elevation,days:evalSpot(x,list[i])}));
-    const n=new Date();$("upd").textContent=`Cập nhật ${n.getHours()}:${String(n.getMinutes()).padStart(2,"0")}, trung bình ECMWF, GFS, ICON`;
-    if(!loaded){loaded=true;day=defaultDay()}
-    drawDays();render();
-  }catch(e){if(my!==req)return;$("list").innerHTML=`<div class="err">Không tải được dự báo (${esc(e.message)}). Kiểm tra mạng rồi bấm Tải lại.</div>`;$("upd").textContent=""}}
+    const all=j.map((x,i)=>({spot:list[i],dem:x.elevation,days:evalSpot(x,list[i])}));
+    data={list:all,at:stamp()};data[0]=all[0];
+    if(!loaded){loaded=true;day=defaultDayOf(all[0].days)}
+    if(!isPlace()){drawDays();render()}
+  }catch(e){if(my!==req||isPlace())return;showErr(e)}}
+async function loadPlace(){
+  const my=++preq;const p=place;
+  $("upd").textContent="Đang tải dự báo…";if(!pdata)$("list").innerHTML=SKEL;
+  try{
+    const r=await fetch(url([p]));if(!r.ok)throw new Error("HTTP "+r.status);
+    let j=await r.json();if(my!==preq)return;if(Array.isArray(j))j=j[0];
+    const sp={...p,h:Number.isFinite(p.h)?p.h:Math.round(j.elevation)};
+    pdata={spot:sp,dem:j.elevation,days:evalSpot(j,sp),at:stamp()};
+    if(isPlace())render();
+  }catch(e){if(my!==preq||!isPlace())return;showErr(e)}}
+function choose(p){
+  place=p;try{localStorage.setItem("bm-place",JSON.stringify(p))}catch(_){}
+  pickOpen=false;pdata=null;found=[];drawDays();drawPicker();loadPlace()}
 $("modes").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;mode=+b.dataset.m;
   try{localStorage.setItem("bm-mode",MODES[mode].id)}catch(_){}history.replaceState(null,"","#"+MODES[mode].id);
-  drawModes();if(data){day=defaultDay();drawDays();render()}});
-$("days").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;day=+b.dataset.d;drawDays();render()});
-$("reload").addEventListener("click",load);
-$("list").addEventListener("click",e=>{const b=e.target.closest("[data-del]");if(!b)return;custom=custom.filter(c=>c.n!==b.dataset.del);try{localStorage.setItem("bm-custom",JSON.stringify(custom))}catch(_){}load()});
+  drawModes();drawDays();drawPicker();
+  if(isPlace()){if(pdata)render();else loadPlace()}
+  else if(data){day=defaultDayOf(data[0].days);drawDays();render()}
+  else{$("list").innerHTML=SKEL;$("upd").textContent="Đang tải dự báo…"}});
+$("days").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.hasAttribute("data-pick")){pickOpen=!pickOpen;drawDays();drawPicker();if(pickOpen)$("plQ").focus();return}
+  day=+b.dataset.d;drawDays();render()});
+$("plForm").addEventListener("submit",async e=>{e.preventDefault();const q=$("plQ").value.trim();if(!q)return;
+  $("plRes").innerHTML='<span class="sub">Đang tìm…</span>';
+  try{const r=await fetch("https://geocoding-api.open-meteo.com/v1/search?"+new URLSearchParams({name:q,count:"8",language:"vi",format:"json"}));
+    const j=await r.json();
+    found=(j.results||[]).map(x=>({n:x.name,a:[x.admin1,x.country].filter(Boolean).join(", "),lat:x.latitude,lon:x.longitude,h:null}));
+    drawPicker();if(!found.length)$("plRes").innerHTML='<span class="sub">Không tìm thấy. Thử tên khác, hoặc thêm điểm bằng tọa độ ở cuối trang.</span>';
+  }catch(err){$("plRes").innerHTML='<span class="sub">Không tìm được lúc này, thử lại sau.</span>'}});
+$("plRes").addEventListener("click",e=>{const b=e.target.closest("[data-r]");if(b)choose(found[+b.dataset.r])});
+$("plQuick").addEventListener("click",e=>{const b=e.target.closest("[data-q]");if(!b)return;const s=spots()[+b.dataset.q];
+  choose({n:s.n,a:s.a||"",lat:s.lat,lon:s.lon,h:s.h})});
+$("plGps").addEventListener("click",()=>{
+  if(!navigator.geolocation){$("plRes").innerHTML='<span class="sub">Máy này không cho lấy vị trí.</span>';return}
+  $("plRes").innerHTML='<span class="sub">Đang lấy vị trí…</span>';
+  navigator.geolocation.getCurrentPosition(
+    p=>choose({n:"Vị trí của bạn",a:"",lat:+p.coords.latitude.toFixed(4),lon:+p.coords.longitude.toFixed(4),h:null}),
+    ()=>{$("plRes").innerHTML='<span class="sub">Không lấy được vị trí. Hãy cho phép trang dùng vị trí, hoặc tìm theo tên.</span>'},
+    {enableHighAccuracy:false,timeout:15000,maximumAge:600000})});
+$("reload").addEventListener("click",()=>isPlace()?loadPlace():load());
+$("list").addEventListener("click",e=>{const b=e.target.closest("[data-del]");if(!b)return;custom=custom.filter(c=>c.n!==b.dataset.del);try{localStorage.setItem("bm-custom",JSON.stringify(custom))}catch(_){}drawPicker();load()});
 $("add").addEventListener("submit",e=>{e.preventDefault();const f=new FormData(e.target);
   const c={n:String(f.get("n")).trim().slice(0,60),lat:parseFloat(String(f.get("lat")).replace(",",".")),lon:parseFloat(String(f.get("lon")).replace(",",".")),h:parseInt(f.get("h"),10)};
   if(!c.n||!(Math.abs(c.lat)<=90)||!(Math.abs(c.lon)<=180)||!(c.h>0&&c.h<9000))return;
-  custom.push(c);try{localStorage.setItem("bm-custom",JSON.stringify(custom))}catch(_){}e.target.reset();load()});
-drawModes();load();
+  custom.push(c);try{localStorage.setItem("bm-custom",JSON.stringify(custom))}catch(_){}e.target.reset();drawPicker();load()});
+drawModes();drawDays();drawPicker();load();if(isPlace())loadPlace();
 }
 </script>
 </body>
