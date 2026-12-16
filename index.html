@@ -98,7 +98,6 @@ form button{grid-column:1/-1;min-height:44px;border:0;border-radius:10px;backgro
 <body>
 <header><div class="in">
 <h1>Dự báo bầu trời</h1>
-<p>Mở ra là xem chỗ bạn đang đứng hôm nay có gì đẹp: bình minh, hoàng hôn, trời trong, ngắm sao, biển mây, kèm thời tiết và không khí. Chấm từ số liệu mô hình thời tiết. Đây là ước tính, không phải lời hứa.</p>
 <div class="modes" id="modes" role="group" aria-label="Chọn kiểu dự báo"></div>
 </div>
 <svg viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true">
@@ -461,7 +460,7 @@ function stampAt(g){const n=new Date(g.t),hm=`${n.getHours()}:${String(n.getMinu
   const sameDay=n.toDateString()===new Date().toDateString();
   let s=`Số liệu tải lúc ${hm}${sameDay?" hôm nay":` ngày ${n.getDate()}/${n.getMonth()+1}`}`;
   if(g.failed)s+=" · chưa tải được bản mới, đang xem tạm bản cũ";
-  return s+" · trung bình ECMWF, GFS, ICON"}
+  return s}
 const fresh=days=>{const t=todayStr();const f=days.filter(D=>D.date>=t);return f.length?f:days};
 async function load(force){
   const list=spots();const my=++req;
