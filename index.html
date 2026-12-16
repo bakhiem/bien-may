@@ -139,7 +139,7 @@ const SPOTS=[
  {n:"Ba Vì – đỉnh Vua",lat:21.0583,lon:105.3664,h:1296,a:"Hà Nội"},
  {n:"Núi Viên Nam",lat:20.9562,lon:105.4441,h:1031,a:"Hà Nội – Phú Thọ"},
  {n:"Tam Đảo – thị trấn",lat:21.457,lon:105.644,h:930,a:"Phú Thọ"},
- {n:"Hang Kia – Pà Cò",lat:20.742,lon:104.897,h:900,a:"Phú Thọ"},
+ {n:"Hang Kia – chỗ săn mây",lat:20.72097,lon:104.89678,h:1089,a:"Phú Thọ"},
  {n:"Mộc Châu – đỉnh Pha Luông",lat:20.6723,lon:104.6347,h:1880,a:"Sơn La"},
  {n:"Tà Xùa",lat:21.31,lon:104.47,h:1700,a:"Sơn La"},
  {n:"Mẫu Sơn – đỉnh Phia Pò",lat:21.836,lon:106.961,h:1541,a:"Lạng Sơn"},
@@ -150,7 +150,7 @@ const HN=[21.0285,105.8542];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let custom=[];try{custom=JSON.parse(localStorage.getItem("bm-custom")||"[]")}catch(e){}
-let day=0,data=null,loaded=false;
+let day=0,data=null,loaded=false,req=0;
 function spots(){return SPOTS.concat(custom.map(c=>({...c,a:"Điểm của bạn",mine:true})))}
 function dist(lat,lon){const R=6371,r=Math.PI/180,dl=(lat-HN[0])*r,dn=(lon-HN[1])*r;
   const x=Math.sin(dl/2)**2+Math.cos(HN[0]*r)*Math.cos(lat*r)*Math.sin(dn/2)**2;
@@ -230,16 +230,16 @@ function render(){
     ${sp.mine?`<button class="del" type="button" data-del="${esc(sp.n)}">Xóa điểm này</button>`:""}</details></div>`}).join("")}
 async function load(){
   $("upd").textContent="Đang tải dự báo…";
-  const list=spots();
+  const list=spots();const my=++req;
   try{
     const r=await fetch(url(list));if(!r.ok)throw new Error("HTTP "+r.status);
-    let j=await r.json();if(!Array.isArray(j))j=[j];
+    let j=await r.json();if(my!==req)return;if(!Array.isArray(j))j=[j];
     data=j.map((x,i)=>({spot:list[i],dem:x.elevation,days:evalSpot(x,list[i])}));
     const n=new Date();$("upd").textContent=`Cập nhật ${n.getHours()}:${String(n.getMinutes()).padStart(2,"0")}, trung bình ECMWF, GFS, ICON`;
     if(!loaded){loaded=true;const n2=new Date();const t2=`${n2.getFullYear()}-${String(n2.getMonth()+1).padStart(2,"0")}-${String(n2.getDate()).padStart(2,"0")}`;
       if(data[0].days[0]&&data[0].days[0].date===t2&&n2.getHours()>=8)day=1}
     drawDays();render();
-  }catch(e){$("list").innerHTML=`<div class="err">Không tải được dự báo (${esc(e.message)}). Kiểm tra mạng rồi bấm Tải lại.</div>`;$("upd").textContent=""}}
+  }catch(e){if(my!==req)return;$("list").innerHTML=`<div class="err">Không tải được dự báo (${esc(e.message)}). Kiểm tra mạng rồi bấm Tải lại.</div>`;$("upd").textContent=""}}
 $("days").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;day=+b.dataset.d;drawDays();render()});
 $("reload").addEventListener("click",load);
 $("list").addEventListener("click",e=>{const b=e.target.closest("[data-del]");if(!b)return;custom=custom.filter(c=>c.n!==b.dataset.del);try{localStorage.setItem("bm-custom",JSON.stringify(custom))}catch(_){}load()});
