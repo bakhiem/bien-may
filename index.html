@@ -77,6 +77,10 @@ form.plf button{grid-column:auto;padding:0 18px}
 .facts b{font-weight:600}
 .sub.tn{margin:4px 0 8px}
 .sbh{font-size:17px;margin:18px 0 8px}
+.row.nr{cursor:default;align-items:start}
+.row.nr .act{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.row.nr .act .gps{padding:6px 12px;min-height:36px;font-size:14px;text-decoration:none;display:inline-flex;align-items:center}
+.gps.more{margin:8px 0 2px}
 .rk{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:15px}
 .sbnote{display:block;width:100%;border:0;text-align:start;font:inherit;font-size:15px;cursor:pointer}
 .best{background:linear-gradient(90deg,#fff1df,#ffe3d3);color:#3b1f0e;border-radius:16px;padding:12px 14px;margin-bottom:10px;font-size:15px}
@@ -151,7 +155,7 @@ form button{grid-column:1/-1;min-height:44px;border:0;border-radius:10px;backgro
 <p><b>Biển mây</b> (quanh giờ mặt trời mọc): cao khi không khí dưới chỗ đứng rất ẩm (dễ thành mây hoặc sương), còn ngay tại chỗ đứng khô hơn (mình đứng trên mây chứ không ở trong mây), có nghịch nhiệt giữ mây lại dưới thung lũng, gió nhẹ, và trời phía trên ít mây.</p>
 <p><b>Bình minh, hoàng hôn</b> (quanh giờ mặt trời mọc hoặc lặn): màu đẹp nhất khi có mây tầng giữa hoặc tầng cao phủ khoảng nửa bầu trời để bắt nắng, còn chỗ đứng và tầng ngay trên không bị mây che mặt trời. Trời quang hẳn được khoảng 35 điểm vì thấy mặt trời nhưng ít màu; trời u ám thì điểm thấp. Mô hình không thấy mây ở chân trời cách xa vài chục km, nên kiểu này khó đoán nhất.</p>
 <p><b>Trời trong</b> (trung bình 8, 10, 12 và 14 giờ): cao khi chỗ đứng không ở trong mây, tầng ngay trên khô, ít mây tầng giữa và tầng cao, và không khí khô để nhìn được xa. Chưa tính khói bụi.</p>
-<p><b>Ngắm sao</b> (20 giờ đến 4 giờ sáng hôm sau): cao khi gần như không có mây và chỗ đứng không ở trong mây. Trăng càng sáng thì điểm càng giảm; trang chưa tính giờ trăng mọc và lặn.</p>
+<p><b>Ngắm sao</b> (20 giờ đến 4 giờ sáng hôm sau): cao khi gần như không có mây và chỗ đứng không ở trong mây. Trăng càng sáng thì điểm càng giảm; trang chưa tính giờ trăng mọc và lặn. Tab này còn gợi ý điểm ngắm gần chỗ bạn: đỉnh núi có tên, điểm ngắm cảnh và khu cắm trại trên OpenStreetMap trong vòng 70 km, xếp theo độ tối (ước theo khoảng cách tới thành phố, thị trấn và số dân), độ cao và mây đêm nay. Danh sách điểm lưu trên máy 7 ngày.</p>
 <p><b>Sao băng</b>: lịch chín trận mưa sao băng lớn trong năm, giờ cực đại tính theo vị trí mặt trời như bảng của Tổ chức Sao băng Quốc tế (IMO). Trang tính ngay trên máy giờ tâm phát lên cao, trăng mọc, lặn và độ sáng của trăng, rồi ước tính số sao băng mỗi giờ ở chỗ tối hẳn, trời quang. Con số này là ước tính, có năm nhiều hoặc ít hơn hẳn. Phần chỗ nào ngắm được xếp các đỉnh có sẵn và chỗ bạn theo lượng mây tầng giữa, tầng cao (và tầng thấp nếu chỗ đứng thấp) lúc đẹp nhất, từ dự báo 16 ngày của Open-Meteo; chưa tính ánh đèn thành phố.</p>
 <p>Mô hình có ô lưới khoảng 9 đến 25 km nên không thấy hết sương ở từng thung lũng nhỏ. Tọa độ và độ cao các điểm có sẵn là gần đúng; dòng "địa hình" cho biết độ cao mô hình địa hình ở tọa độ đó để bạn đối chiếu.</p>
 <p>Số liệu thời tiết: <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0).</p>
@@ -430,8 +434,10 @@ function render(){
     const sp=pdata.spot;const from=defaultDayOf(pdata.days);
     $("upd").textContent=pdata.at;
     drawDays();
-    $("list").innerHTML=gpsBox(true)+(md.id==="sao"?sbNote():"")+pdata.days.slice(from).map(D=>{const d=D.modes[mode];const [a,b]=dayLabel(D.date);
-      return cardHtml(+b.split("/")[0],colOf(d),`${a} ${b}`,esc(md.when(D)),"",d,md,D,sp.h)}).join("");
+    const cards=pdata.days.slice(from).map(D=>{const d=D.modes[mode];const [a,b]=dayLabel(D.date);
+      return cardHtml(+b.split("/")[0],colOf(d),`${a} ${b}`,esc(md.when(D)),"",d,md,D,sp.h)});
+    if(md.id==="sao")cards.splice(1,0,nearHtml());
+    $("list").innerHTML=gpsBox(true)+(md.id==="sao"?sbNote():"")+cards.join("");
     return}
   if(!data)return;
   $("upd").textContent=data.at;
@@ -671,20 +677,20 @@ function moonText(N){const p=Math.round(N.ill*100);
 // Mây đêm đó ở các đỉnh có sẵn và chỗ bạn (dự báo 16 ngày, mô hình tốt nhất của Open-Meteo)
 let sky=null,sreq=0,skyErr=null,msel=null,skyBusy=null;
 function skyList(){const p=pdata&&pdata.spot&&pdata.spot.lat===place.lat&&pdata.spot.lon===place.lon?pdata.spot:place;
-  const l=spots().filter(s=>!(Math.abs(s.lat-p.lat)<0.01&&Math.abs(s.lon-p.lon)<0.01));l.unshift({...p,me:true});return l}
-async function loadSky(force){const my=++sreq,list=skyList(),k=pkey(place);skyErr=null;skyBusy=k;
+  const l=nearHere().map(c=>({...c,a:c.ty,near:true})).concat(spots()).filter(s=>!(Math.abs(s.lat-p.lat)<0.01&&Math.abs(s.lon-p.lon)<0.01));
+  const u=[];for(const s of l)if(!u.some(x=>km(x,s)<1.5))u.push(s);u.unshift({...p,me:true});return u}
+async function loadSky(force){const my=++sreq,list=skyList(),k=skyKey();skyErr=null;skyBusy=k;
   const u="https://api.open-meteo.com/v1/forecast?"+new URLSearchParams({latitude:list.map(s=>s.lat).join(","),longitude:list.map(s=>s.lon).join(","),
     hourly:"cloud_cover_low,cloud_cover_mid,cloud_cover_high",timezone:"Asia/Bangkok",forecast_days:"16"});
   try{const g=await getJSON(u,"sb:"+k,force);if(my!==sreq)return;let j=g.j;if(!Array.isArray(j))j=[j];sky={list,res:j,at:stampAt(g),k}}
   catch(e){if(my!==sreq)return;skyErr=e}
-  skyBusy=null;if(mode===-2)render()}
+  skyBusy=null;if(mode===-2||mode===4)render()}
 function rankSpots(N){
   const hrs=[];for(let t=Math.floor(N.a/36e5)*36e5;t<=N.b;t+=36e5)hrs.push(loc(t).toISOString().slice(0,13)+":00");
   const out=[];
   sky.res.forEach((r,i)=>{const s=sky.list[i],h=r.hourly;if(!h||!h.time)return;
-    const H=Number.isFinite(s.h)?s.h:Number.isFinite(s.dem)?s.dem:r.elevation,wl=H<1000?1:H<2000?0.6:0.3;
-    const v=hrs.map(x=>h.time.indexOf(x)).filter(k=>k>=0&&h.cloud_cover_mid[k]!=null)
-      .map(k=>Math.max(h.cloud_cover_mid[k],0.9*(h.cloud_cover_high[k]??0),wl*(h.cloud_cover_low[k]??0)));
+    const H=Number.isFinite(s.h)?s.h:Number.isFinite(s.dem)?s.dem:r.elevation;
+    const v=hrs.map(x=>h.time.indexOf(x)).filter(k=>k>=0).map(k=>effCloud(h,k,H)).filter(x=>x!=null);
     if(!v.length)return;const c=v.reduce((a,b)=>a+b,0)/v.length;out.push({s,H,cloud:c,v:100-c})});
   return out.sort((a,b)=>b.v-a.v||(b.s.me?1:0)-(a.s.me?1:0))}
 function meteorChips(){const L=showerList();if(!L.some(x=>x.sh.id===msel))msel=defaultShower(L);
@@ -711,7 +717,7 @@ function renderMeteor(){
   html+=`<div class="sub">Sao băng bay ${sh.v} km/s${sh.v>=60?", nhanh và hay để lại vệt sáng":sh.v<=36?", chậm, dễ nhìn theo":""}. Không cần nhìn đúng tâm phát: nằm ngửa, nhìn rộng cả bầu trời.</div></div>`;
   html+=`<h2 class="sbh">Chỗ nào ngắm được ${F.max<0.5?"":nightLab(F.date)}</h2>`;
   if(F.max<0.5)html+=`<div class="sub">Đêm này gần như không có sao băng để xem.</div>`;
-  else if(!sky||sky.k!==pkey(place)){if(!skyErr&&skyBusy!==pkey(place))setTimeout(loadSky);html+=skyErr?`<div class="err">Chưa tải được dự báo mây. Bấm Tải lại.</div>`:`<div class="skel"></div>`}
+  else if(!sky||sky.k!==skyKey()){if(!skyErr&&skyBusy!==skyKey())setTimeout(loadSky);html+=skyErr?`<div class="err">Chưa tải được dự báo mây. Bấm Tải lại.</div>`:`<div class="skel"></div>`}
   else{const R=rankSpots(F);
     if(!R.length){const d=new Date(F.a-15*864e5+VN7);html+=`<div class="gpsbox">Dự báo mây cho đêm này có từ khoảng ngày ${d.getUTCDate()}/${d.getUTCMonth()+1}, trước đó khoảng hai tuần. Quay lại xem gần ngày nhé.</div>`}
     else{if(F.a-now>7*864e5)html+=`<div class="sub tn">Còn hơn một tuần nên dự báo mây còn đổi nhiều, gần ngày xem lại.</div>`;
@@ -719,7 +725,7 @@ function renderMeteor(){
         const sub=[s.me?"chỗ bạn đang chọn":s.a,Number.isFinite(x.H)?`cao ${Math.round(x.H).toLocaleString("vi-VN")} m`:"",s.me?"":`cách bạn ${Math.round(km(place,s))} km`].filter(Boolean).join(" · ");
         return `<div class="row"><span class="rk" style="background:var(--s${n})">${i+1}</span><span><span class="t">${esc(s.me?place.n:s.n)}</span><span class="w">${esc(sub)}</span><span class="w">Mây khoảng ${Math.round(x.cloud)}% lúc ${hm(F.a)} đến ${hm(F.b)}.</span></span><span class="r">${bar(n)}${tl}</span></div>`}).join("")}</div>`}}
   html+=`<div class="sub">Số sao băng ở trên là ở chỗ tối hẳn; trong thành phố chỉ thấy vài sao sáng nhất. Đến sớm 30 phút cho mắt quen tối và đừng nhìn điện thoại. Đêm trên núi lạnh, mang áo ấm. Điểm ở danh sách là khả năng trời quang lúc đẹp nhất, chưa tính ánh đèn.</div>`;
-  $("upd").textContent=sky&&sky.k===pkey(place)?sky.at:"";
+  $("upd").textContent=sky&&sky.k===skyKey()?sky.at:"";
   $("list").innerHTML=gpsBox(true)+html}
 // Dòng sao băng cho Tổng hợp và tab Ngắm sao
 function meteorOn(date){let best=null;
@@ -733,6 +739,70 @@ function sbNote(){const n=Date.now(),x=showerList().find(({sh,T})=>T+12*36e5>n&&
 function meteorRow(D){const mo=meteorOn(D.date);if(!mo)return "";const {sh,N}=mo;
   return `<button type="button" class="row" data-go="-2" data-sb="${sh.id}">${icon("sb")}<span><span class="t">Sao băng<small>${dayLabel(D.date,MODES[4])[0]}${N.peak?" · cực đại":""}</small></span>
     <span class="w">${esc(shName(sh))}: ${perHr(N.max)} sao băng mỗi giờ lúc ${hm(N.a)} đến ${hm(N.b)} ở chỗ tối nếu trời quang; ${esc(moonText(N))}.</span></span><span class="r">Xem chỗ ngắm ›</span></button>`}
+// ---- Điểm ngắm sao gần chỗ bạn: tìm trên OpenStreetMap (đỉnh núi có tên, điểm ngắm cảnh, khu cắm trại) trong 70 km,
+// ước độ tối theo khoảng cách tới thành phố, thị trấn (càng đông dân thì ánh đèn càng lan xa), lưu trên máy 7 ngày
+const NEAR_R=70,NEAR_MS=7*864e5,OVP=["https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter"];
+let near=null,nreq=0,nearErr=null,nearBusy=null,nearAll=false;
+async function overpass(q){let last;for(const u of OVP){try{const r=await fetch(u+"?data="+encodeURIComponent(q));if(r.ok)return await r.json();last=new Error("HTTP "+r.status)}catch(e){last=e}}throw last}
+function lightR(t){const pop=parseInt(String(t.population||"").replace(/\D/g,""),10);
+  return pop>0?5+15*Math.log10(Math.max(pop,1e4)/1e4):t.place==="city"?25:8}
+async function loadNearby(force){
+  const p={lat:place.lat,lon:place.lon},k=pkey(p),my=++nreq;nearErr=null;nearBusy=k;
+  let c=null;try{c=JSON.parse(localStorage.getItem("bmn-"+k)||"null")}catch(_){}
+  if(c&&!force&&Date.now()-c.t<NEAR_MS){near={k,list:c.list};nearBusy=null;afterNear();return}
+  try{
+    const a=`(around:${NEAR_R*1000},${p.lat},${p.lon})`;
+    const j=await overpass(`[out:json][timeout:25];(node["natural"="peak"]["name"]${a};nwr["tourism"="viewpoint"]["name"]${a};nwr["tourism"="camp_site"]["name"]${a};);out center 600;node["place"~"^(city|town)$"](around:${NEAR_R*1000+40000},${p.lat},${p.lon});out 300;`);
+    if(my!==nreq)return;
+    const towns=[],cand=[];
+    for(const e of j.elements||[]){const t=e.tags||{},lat=e.lat??(e.center&&e.center.lat),lon=e.lon??(e.center&&e.center.lon);if(!Number.isFinite(lat)||!Number.isFinite(lon))continue;
+      if(t.place){towns.push({n:t["name:vi"]||t.name||"",lat,lon,R:lightR(t)});continue}
+      const n=t["name:vi"]||t.name;if(!n)continue;
+      let h=parseFloat(String(t.ele||"").replace(",","."));if(!(h>0&&h<9000))h=null;
+      cand.push({n,ty:t.natural?"Đỉnh núi":t.tourism==="viewpoint"?"Điểm ngắm cảnh":"Khu cắm trại",lat:+lat.toFixed(5),lon:+lon.toFixed(5),h:h&&Math.round(h)})}
+    for(const s of spots())if(km(p,s)<=NEAR_R)cand.push({n:s.n,ty:"Điểm săn mây có sẵn",lat:s.lat,lon:s.lon,h:s.h});
+    const uniq=[];for(const c of cand){if(km(p,c)<1)continue;const d=uniq.find(u=>km(u,c)<1.5);if(d){if(d.h==null&&c.h!=null)d.h=c.h;continue}uniq.push(c)}
+    const miss=uniq.filter(c=>c.h==null).slice(0,100);
+    if(miss.length){try{const r=await fetch("https://api.open-meteo.com/v1/elevation?"+new URLSearchParams({latitude:miss.map(c=>c.lat).join(","),longitude:miss.map(c=>c.lon).join(",")}));
+      const e=await r.json();(e.elevation||[]).forEach((z,i)=>{if(Number.isFinite(z))miss[i].h=Math.round(z)})}catch(_){}}
+    if(my!==nreq)return;
+    for(const c of uniq){let b=null;for(const tw of towns){const d=km(c,tw),x=d/tw.R;if(!b||x<b.x)b={x,n:tw.n,d}}
+      c.dark=b?+clamp(b.x,0,1).toFixed(2):1;c.town=b&&b.n?[b.n,Math.round(b.d)]:null;c.dist=Math.round(km(p,c));
+      c.base=100*(0.55*c.dark+0.3*clamp((c.h||0)/1200,0,1)+0.15*(c.ty==="Đỉnh núi"?0.7:1))*(1-0.35*clamp(c.dist/NEAR_R,0,1))}
+    const list=uniq.sort((a,b)=>b.base-a.base).slice(0,10);
+    try{localStorage.setItem("bmn-"+k,JSON.stringify({t:Date.now(),list}))}catch(_){}
+    near={k,list};nearBusy=null;afterNear()
+  }catch(e){if(my!==nreq)return;nearErr=e;nearBusy=null;if(mode===4)render()}}
+function afterNear(){if(mode===4||mode===-2){loadSky();render()}}
+const nearHere=()=>near&&near.k===pkey(place)?near.list:[];
+const skyKey=()=>pkey(place)+"+"+nearHere().length;
+// mây hiệu dụng ở chỗ đứng cao H: mây tầng thấp ít ảnh hưởng khi đứng cao
+function effCloud(h,k,H){const wl=H<1000?1:H<2000?0.6:0.3;
+  return h.cloud_cover_mid[k]==null?null:Math.max(h.cloud_cover_mid[k],0.9*(h.cloud_cover_high[k]??0),wl*(h.cloud_cover_low[k]??0))}
+function skyCloud(lat,lon,hrs,H){if(!sky||sky.k!==skyKey())return null;
+  const i=sky.list.findIndex(s=>Math.abs(s.lat-lat)<1e-4&&Math.abs(s.lon-lon)<1e-4);if(i<0)return null;
+  const h=sky.res[i]&&sky.res[i].hourly;if(!h||!h.time)return null;
+  const v=hrs.map(x=>h.time.indexOf(x)).filter(k=>k>=0).map(k=>effCloud(h,k,H)).filter(x=>x!=null);
+  return v.length?v.reduce((a,b)=>a+b,0)/v.length:null}
+function nearHtml(){
+  const head=`<h2 class="sbh">Điểm ngắm sao gần bạn</h2>`,k=pkey(place);
+  if(!near||near.k!==k){
+    if(nearErr)return head+`<div class="sub">Chưa tìm được điểm gần đây vì máy chủ bản đồ đang bận. Bấm Tải lại để thử lại.</div>`;
+    if(nearBusy!==k)setTimeout(loadNearby);return head+`<div class="skel"></div>`}
+  if(!near.list.length)return head+`<div class="sub">Không tìm thấy đỉnh núi, điểm ngắm cảnh hay khu cắm trại nào có tên trong vòng ${NEAR_R} km.</div>`;
+  if(!sky||sky.k!==skyKey()){if(!skyErr&&skyBusy!==skyKey())setTimeout(loadSky)}
+  const tn=tonight(),hrs=[20,21,22,23,24,25,26,27].map(h=>`${addDay(tn,Math.floor(h/24))}T${String(h%24).padStart(2,"0")}:00`);
+  const L=near.list.map((c,i)=>{const cl=skyCloud(c.lat,c.lon,hrs,c.h||0);return {c,i,cl,v:cl==null?c.base:c.base*(0.35+0.65*(1-cl/100))}}).sort((a,b)=>b.v-a.v);
+  const show=nearAll?L:L.slice(0,5);
+  const dk=c=>c.dark>=0.85?"trời tối, xa đèn thành phố":c.town?(c.dark>=0.5?`khá tối, cách ${c.town[0]} ${c.town[1]} km`:`còn ánh đèn ${c.town[0]} (${c.town[1]} km)`):"khá tối";
+  return head+`<div class="sub tn">Trong vòng ${NEAR_R} km, xếp theo độ tối, độ cao và mây đêm nay (20 giờ đến 4 giờ sáng).</div><div class="ov">${show.map((x,j)=>{const c=x.c,[n,tl]=tier(x.v);
+    return `<div class="row nr"><span class="rk" style="background:var(--s${n})">${j+1}</span><span><span class="t">${esc(c.n)}</span>
+      <span class="w">${esc([c.ty,c.h?`cao ${c.h.toLocaleString("vi-VN")} m`:"",`cách bạn ${c.dist} km`].filter(Boolean).join(" · "))}</span>
+      <span class="w">${esc(dk(c))} · ${x.cl==null?"đang tải mây":`mây đêm nay ${Math.round(x.cl)}%`}</span>
+      <span class="act"><button type="button" class="gps" data-np="${x.i}">Xem dự báo</button><a class="gps" href="https://www.google.com/maps/dir/?api=1&amp;destination=${c.lat},${c.lon}" target="_blank" rel="noopener">Chỉ đường</a></span></span>
+      <span class="r">${bar(n)}${tl}</span></div>`}).join("")}</div>
+    ${L.length>5?`<button type="button" class="gps more" data-nmore>${nearAll?"Thu gọn":`Xem thêm ${L.length-5} điểm`}</button>`:""}
+    <div class="sub">Điểm lấy từ OpenStreetMap; độ tối là ước tính theo khoảng cách tới thành phố, thị trấn. Trước khi đi, xem đường lên và chỗ đó có cho ở lại ban đêm không.</div>`}
 // ---- Tìm địa điểm: bỏ dấu cũng được, bỏ chữ xã/huyện/tỉnh..., dán tọa độ cũng được; hỏi hai nguồn rồi gộp
 const fold=s=>String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/đ/g,"d").replace(/Đ/g,"D").toLowerCase().replace(/[^a-z0-9 ]+/g," ").replace(/\s+/g," ").trim();
 const PREFIX=/^(xa|huyen|tinh|thon|ban|phuong|thi tran|thi xa|quan|thanh pho|tp|lang|xom|ap|khu)\s+/;
@@ -793,9 +863,11 @@ $("plGps").addEventListener("click",()=>{
   if(!navigator.geolocation){$("plRes").innerHTML='<span class="sub">Máy này không cho lấy vị trí.</span>';return}
   $("plRes").innerHTML='<span class="sub">Đang lấy vị trí…</span>';
   gps(err=>{gpsFail(err);$("plRes").innerHTML=`<span class="sub"><b>Không lấy được vị trí hiện tại.</b> ${GPSMSG[gpsNote]||GPSMSG.fail} Hoặc tìm theo tên ở trên.</span>`})});
-$("reload").addEventListener("click",()=>{coolUntil=0;if(mode===-2)loadSky(true);isPlace()?loadPlace(true):load(true)});
+$("reload").addEventListener("click",()=>{coolUntil=0;if(mode===-2||mode===4)loadSky(true);if(mode===4&&nearErr)loadNearby();isPlace()?loadPlace(true):load(true)});
 $("list").addEventListener("click",e=>{if(e.target.closest("[data-gps]")){gpsNote="busy";render();gps(gpsFail);return}
   if(e.target.closest("[data-gpsx]")){gpsNote=false;render();return}
+  const np=e.target.closest("[data-np]");if(np){const c=near&&near.list[+np.dataset.np];if(c){choose({n:c.n,a:c.ty,lat:c.lat,lon:c.lon,h:c.h||null});window.scrollTo(0,0)}return}
+  if(e.target.closest("[data-nmore]")){nearAll=!nearAll;render();return}
   const g=e.target.closest("[data-go]");if(g){if(g.dataset.sb)msel=g.dataset.sb;setMode(+g.dataset.go);return}
   const b=e.target.closest("[data-del]");if(!b)return;custom=custom.filter(c=>c.n!==b.dataset.del);try{localStorage.setItem("bm-custom",JSON.stringify(custom))}catch(_){}drawPicker();load()});
 $("add").addEventListener("submit",e=>{e.preventDefault();const f=new FormData(e.target);
