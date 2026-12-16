@@ -411,7 +411,7 @@ async function load(){
     data={list:all,at:stamp()};data[0]=all[0];
     if(!loaded){loaded=true;day=defaultDayOf(all[0].days)}
     if(!isPlace()){drawDays();render()}else if(mode<0&&pdata)render();
-  }catch(e){if(my!==req||isPlace())return;showErr(e)}}
+  }catch(e){if(my!==req)return;if(isPlace()){spErr=true;if(mode<0&&pdata)render();return}showErr(e)}}
 async function loadPlace(){
   const my=++preq;const p=place;
   $("upd").textContent="Đang tải dự báo…";if(!pdata)$("list").innerHTML=SKEL;
@@ -424,7 +424,7 @@ async function loadPlace(){
     extras(p,my);
   }catch(e){if(my!==preq||!isPlace())return;showErr(e)}}
 // ---- Tổng quan "Hôm nay" ----
-let gpsNote=false,pextra=null;
+let gpsNote=false,pextra=null,spErr=false;
 function gps(fail){
   if(!navigator.geolocation){fail&&fail();return}
   navigator.geolocation.getCurrentPosition(async pos=>{
@@ -468,7 +468,7 @@ function renderOverview(){
     const md=MODES[i];const D=pdata.days[defaultDayOf(pdata.days,md)];if(!D)continue;
     const d=D.modes[i];const lab=dayLabel(D.date,md)[0];
     if(i===0&&d.mean==null){
-      let near='<span class="w">Đang tải các đỉnh…</span>';
+      let near='<span class="w">Đang tải các đỉnh…</span>';if(spErr)near='<span class="w">Chưa tải được các đỉnh, mở tab Biển mây để thử lại.</span>';else if(!data&&!req)load();
       if(data){const ns=data.list.map(s=>({s,k:km(sp,s.spot)})).filter(x=>x.s.spot.h>sp.h+300).sort((a,b)=>a.k-b.k).slice(0,3);
         near=`<span class="w">Gần nhất: ${ns.map(({s,k})=>{const E=s.days.find(x=>x.date===D.date);const v=E&&E.modes[0].mean;
           return `${esc(s.spot.n)} (${Math.round(k)} km${v!=null?`, ${Math.round(v)} điểm`:""})`}).join(", ")||"chưa có"}.</span>`}
@@ -500,7 +500,7 @@ function setMode(m){mode=m;
   drawModes();drawDays();drawPicker();
   if(isPlace()){if(pdata)render();else loadPlace()}
   else if(data){day=defaultDayOf(data[0].days);drawDays();render()}
-  else{$("list").innerHTML=SKEL;$("upd").textContent="Đang tải dự báo…"}}
+  else{$("list").innerHTML=SKEL;$("upd").textContent="Đang tải dự báo…";if(!req||spErr){spErr=false;load()}}}
 $("modes").addEventListener("click",e=>{const b=e.target.closest("button");if(b)setMode(+b.dataset.m)});
 $("days").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
   if(b.hasAttribute("data-pick")){pickOpen=!pickOpen;drawDays();drawPicker();if(pickOpen)$("plQ").focus();return}
@@ -526,7 +526,7 @@ $("add").addEventListener("submit",e=>{e.preventDefault();const f=new FormData(e
   const c={n:String(f.get("n")).trim().slice(0,60),lat:parseFloat(String(f.get("lat")).replace(",",".")),lon:parseFloat(String(f.get("lon")).replace(",",".")),h:parseInt(f.get("h"),10)};
   if(!c.n||!(Math.abs(c.lat)<=90)||!(Math.abs(c.lon)<=180)||!(c.h>0&&c.h<9000))return;
   custom.push(c);try{localStorage.setItem("bm-custom",JSON.stringify(custom))}catch(_){}e.target.reset();drawPicker();load()});
-drawModes();drawDays();drawPicker();load();if(isPlace())loadPlace();
+drawModes();drawDays();drawPicker();if(isPlace())loadPlace();else load();
 if(askGps)gps(()=>{if(!place.gps&&mode<0){gpsNote=true;render()}});
 }
 </script>
