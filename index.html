@@ -99,7 +99,7 @@ form button{grid-column:1/-1;min-height:44px;border:0;border-radius:10px;backgro
 <main>
 <div class="days" id="days" role="group" aria-label="Chọn ngày hoặc địa điểm"></div>
 <div class="place" id="place" hidden>
-<form id="plForm" class="plf" role="search"><input id="plQ" name="q" placeholder="Tìm địa điểm, vd Sa Pa, Đà Lạt" autocomplete="off" aria-label="Tên địa điểm"><button type="submit">Tìm</button></form>
+<form id="plForm" class="plf" role="search"><input id="plQ" name="q" placeholder="Tên chỗ (có dấu hay không đều được), hoặc tọa độ" autocomplete="off" aria-label="Tên địa điểm"><button type="submit">Tìm</button></form>
 <div id="plRes" class="chips"></div>
 <button type="button" id="plGps" class="gps">Dùng vị trí hiện tại</button>
 <div class="sub">Hoặc chọn nhanh:</div>
@@ -545,6 +545,37 @@ function renderOverview(){
   const note=place.gps?"":`<div class="locask">${why?`<div class="sub">${why}</div>`:""}<button type="button" class="gps" data-gps>Dùng vị trí hiện tại của tôi</button></div>`;
   $("list").innerHTML=placeHead(sp)+note+`<div class="best">${lead}</div><div class="ov">${rows.join("")}</div>
     <div class="sub">Bấm một mục để xem 5 ngày tới. Không khí: dữ liệu Copernicus CAMS qua Open-Meteo.</div>`}
+// ---- Tìm địa điểm: bỏ dấu cũng được, bỏ chữ xã/huyện/tỉnh..., dán tọa độ cũng được; hỏi hai nguồn rồi gộp
+const fold=s=>String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/đ/g,"d").replace(/Đ/g,"D").toLowerCase().replace(/[^a-z0-9 ]+/g," ").replace(/\s+/g," ").trim();
+const PREFIX=/^(xa|huyen|tinh|thon|ban|phuong|thi tran|thi xa|quan|thanh pho|tp|lang|xom|ap|khu)\s+/;
+function parseCoords(q){
+  const dms=[...q.matchAll(/(\d+(?:\.\d+)?)\s*°\s*(?:(\d+(?:\.\d+)?)\s*['′]\s*)?(?:(\d+(?:\.\d+)?)\s*(?:"|″|'')\s*)?([NSEW])/gi)];
+  if(dms.length>=2){const v=dms.slice(0,2).map(m=>{let x=+m[1]+(+(m[2]||0))/60+(+(m[3]||0))/3600;return /[SW]/i.test(m[4])?-x:x});
+    const lat=/[NS]/i.test(dms[0][4])?v[0]:v[1],lon=/[NS]/i.test(dms[0][4])?v[1]:v[0];return {lat,lon}}
+  const m=q.match(/(-?\d{1,2}\.\d+)\s*[, ]\s*(-?\d{1,3}\.\d+)/);
+  if(m&&Math.abs(+m[1])<=90&&Math.abs(+m[2])<=180)return {lat:+m[1],lon:+m[2]};
+  return null}
+async function searchPlaces(q){
+  const c=parseCoords(q);
+  if(c)return [{n:`Tọa độ ${c.lat.toFixed(4)}, ${c.lon.toFixed(4)}`,a:"",lat:+c.lat.toFixed(4),lon:+c.lon.toFixed(4),h:null}];
+  const parts=q.split(",").map(s=>s.trim()).filter(Boolean);
+  const nameF=fold(parts[0]).replace(PREFIX,"")||fold(parts[0]);
+  const ctx=fold(parts.slice(1).join(" ")).split(" ").filter(w=>w.length>1);
+  const om=fetch("https://geocoding-api.open-meteo.com/v1/search?"+new URLSearchParams({name:nameF,count:"20",language:"vi",format:"json"}))
+    .then(r=>r.ok?r.json():{}).then(j=>(j.results||[]).map(x=>({n:x.name,a:[x.admin2,x.admin1,x.country_code!=="VN"?x.country:""].filter(Boolean).join(", "),lat:x.latitude,lon:x.longitude,h:null,vn:x.country_code==="VN"}))).catch(()=>[]);
+  const nm=fetch("https://nominatim.openstreetmap.org/search?"+new URLSearchParams({q:[nameF,...parts.slice(1)].join(", "),format:"jsonv2",limit:"10",countrycodes:"vn","accept-language":"vi",addressdetails:"1"}))
+    .then(r=>r.ok?r.json():[]).then(a=>a.map(x=>{const ad=x.address||{};
+      const n=x.name||String(x.display_name||"").split(",")[0];
+      const a2=[ad.county||ad.city_district||ad.district||"",ad.city&&ad.city!==n?ad.city:"",ad.state||ad.province||""].filter((v,i,arr)=>v&&v!==n&&arr.indexOf(v)===i);
+      return {n,a:a2.join(", "),lat:+(+x.lat).toFixed(5),lon:+(+x.lon).toFixed(5),h:null,vn:true,osm:true}})).catch(()=>[]);
+  const all=(await Promise.all([nm,om])).flat();
+  const seen=[];const out=[];
+  for(const p of all){const k=fold(p.n);if(seen.some(s=>s.k===k&&Math.abs(s.lat-p.lat)<0.03&&Math.abs(s.lon-p.lon)<0.03))continue;seen.push({k,lat:p.lat,lon:p.lon});out.push(p)}
+  const score=p=>{const n=fold(p.n).replace(PREFIX,""),a=fold(p.a);let s=0;
+    if(n===nameF)s+=6;else if(n.startsWith(nameF)||nameF.startsWith(n))s+=3;else if(n.includes(nameF))s+=2;
+    for(const w of ctx)if(a.includes(w)||n.includes(w))s+=3;
+    if(p.vn)s+=2;s-=Math.min(2,Math.hypot(p.lat-HN[0],p.lon-HN[1])/5);return s};
+  return out.map(p=>({p,s:score(p)})).filter(x=>x.s>0||ctx.length===0).sort((a,b)=>b.s-a.s).slice(0,8).map(x=>x.p)}
 function choose(p){
   place=p;try{localStorage.setItem("bm-place",JSON.stringify(p))}catch(_){}
   pickOpen=false;pdata=null;found=[];drawDays();drawPicker();loadPlace()}
@@ -560,11 +591,8 @@ $("days").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)
   day=+b.dataset.d;drawDays();render()});
 $("plForm").addEventListener("submit",async e=>{e.preventDefault();const q=$("plQ").value.trim();if(!q)return;
   $("plRes").innerHTML='<span class="sub">Đang tìm…</span>';
-  try{const r=await fetch("https://geocoding-api.open-meteo.com/v1/search?"+new URLSearchParams({name:q,count:"8",language:"vi",format:"json"}));
-    const j=await r.json();
-    found=(j.results||[]).map(x=>({n:x.name,a:[x.admin1,x.country].filter(Boolean).join(", "),lat:x.latitude,lon:x.longitude,h:null}));
-    drawPicker();if(!found.length)$("plRes").innerHTML='<span class="sub">Không tìm thấy. Thử tên khác, hoặc thêm điểm bằng tọa độ ở cuối trang.</span>';
-  }catch(err){$("plRes").innerHTML='<span class="sub">Không tìm được lúc này, thử lại sau.</span>'}});
+  found=await searchPlaces(q);drawPicker();
+  if(!found.length)$("plRes").innerHTML='<span class="sub">Không tìm thấy. Thử viết thêm tỉnh, vd "Yên Xuân, Hà Nội", hoặc dán tọa độ từ Google Maps.</span>'});
 $("plRes").addEventListener("click",e=>{const b=e.target.closest("[data-r]");if(b)choose(found[+b.dataset.r])});
 $("plQuick").addEventListener("click",e=>{const b=e.target.closest("[data-q]");if(!b)return;const s=spots()[+b.dataset.q];
   choose({n:s.n,a:s.a||"",lat:s.lat,lon:s.lon,h:s.h})});
