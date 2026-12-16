@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dự báo biển mây</title>
+<meta name="description" content="Chấm khả năng có biển mây lúc bình minh ở các điểm săn mây quanh Hà Nội, từ số liệu mô hình thời tiết Open-Meteo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f7fb,#0d1726);--card:light-dark(#ffffff,#16243a);--ink:light-dark(#122033,#e8eef7);--mute:light-dark(#5a6b80,#9fb0c6);
+--line:light-dark(#dde5ef,#263a57);--sky1:#1d3557;--sky2:#e98a5d;--acc:#f2a541;
+--s5:#1f9d6b;--s4:#56b04a;--s3:#d7a321;--s2:#e07a3a;--s1:#9aa5b4}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Be Vietnam Pro",system-ui,sans-serif;overflow-x:clip}
+header{background:linear-gradient(180deg,#1d3557 0%,#5b4a7a 55%,#e98a5d 100%);color:#fff;padding:22px 16px 0;position:relative;overflow:hidden}
+header .in{max-width:900px;margin:0 auto;position:relative;z-index:2;padding-bottom:86px}
+h1{font-size:34px;line-height:1.05;margin:0 0 6px;font-weight:800}
+header p{margin:0;max-width:34em;color:#f3e9ef;font-size:15px}
+header svg{position:absolute;left:0;right:0;bottom:-1px;width:100%;height:120px;z-index:1}
+main{max-width:900px;margin:0 auto;padding:0 16px 40px}
+.days{display:flex;gap:8px;overflow-x:auto;margin:-46px 0 14px;position:relative;z-index:3;padding-bottom:4px}
+.days button{flex:none;border:0;border-radius:14px;padding:10px 14px;min-height:44px;background:var(--card);color:var(--ink);font:600 15px "Be Vietnam Pro",sans-serif;box-shadow:0 2px 8px #0002;cursor:pointer}
+.days button small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.days button[aria-pressed=true]{background:var(--acc);color:#1b1206}
+.days button[aria-pressed=true] small{color:#3b2a10}
+.meta{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;color:var(--mute);font-size:14px;margin-bottom:10px}
+.meta button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 12px;min-height:40px;font:inherit;cursor:pointer}
+.list{display:grid;gap:10px}
+.spot{background:var(--card);border-radius:16px;padding:14px;border:1px solid var(--line)}
+.top{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center}
+.rank{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:18px;color:#fff}
+.name{font-weight:600;font-size:17px;line-height:1.25}
+.sub{color:var(--mute);font-size:13.5px}
+.score{text-align:end}
+.score b{font-size:26px;line-height:1;display:block}
+.score span{font-size:13px;color:var(--mute)}
+.why{margin:10px 0 0;font-size:14.5px}
+.models{font-size:13px;color:var(--mute);margin-top:6px}
+details{margin-top:8px}
+summary{cursor:pointer;color:var(--mute);font-size:14px;min-height:32px;display:flex;align-items:center}
+.prof{width:100%;height:220px;display:block;margin-top:6px}
+.note{font-size:13.5px;color:var(--mute);margin-top:22px;line-height:1.55}
+.note h2{font-size:18px;color:var(--ink);margin:18px 0 6px}
+.err{background:#fde8e4;color:#7a2615;padding:12px;border-radius:12px}
+form{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px}
+form input{font:16px "Be Vietnam Pro",sans-serif;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px}
+form .full{grid-column:1/-1}
+form button{grid-column:1/-1;min-height:44px;border:0;border-radius:10px;background:var(--acc);font:600 15px "Be Vietnam Pro",sans-serif;cursor:pointer}
+.del{border:0;background:none;color:var(--s2);font:inherit;font-size:13.5px;cursor:pointer;padding:6px 0}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.skel{height:84px;border-radius:16px;background:var(--card);opacity:.6}
+@media(prefers-reduced-motion:no-preference){.skel{animation:p 1.2s infinite alternate}@keyframes p{to{opacity:.25}}}
+</style>
+</head>
+<body>
+<header><div class="in">
+<h1>Dự báo biển mây</h1>
+<p>Khả năng có biển mây lúc bình minh ở các điểm săn mây quanh Hà Nội, chấm từ số liệu mô hình thời tiết. Đây là ước tính, không phải lời hứa.</p>
+</div>
+<svg viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true">
+<circle cx="300" cy="78" r="26" fill="#ffd27a" opacity=".9"/>
+<path d="M0 70 L60 40 L95 62 L150 22 L205 64 L250 46 L300 70 L350 38 L400 60 V120 H0Z" fill="#3c3157" opacity=".55"/>
+<path d="M0 88 Q40 74 80 86 T160 84 T240 86 T320 82 T400 86 V120 H0Z" fill="#fff" opacity=".85"/>
+<path d="M0 98 Q50 88 100 98 T200 96 T300 98 T400 94 V120 H0Z" fill="var(--bg)"/>
+</svg>
+</header>
+<main>
+<div class="days" id="days" role="group" aria-label="Chọn ngày"></div>
+<div class="meta"><span id="upd">Đang tải dự báo…</span><button id="reload" type="button">Tải lại</button></div>
+<div class="list" id="list"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
+
+<div class="note">
+<h2>Thêm điểm của bạn</h2>
+<p>Nhập tọa độ và độ cao chỗ đứng ngắm. Điểm này chỉ lưu trên máy này.</p>
+<form id="add">
+<input class="full" name="n" placeholder="Tên điểm" required>
+<input name="lat" placeholder="Vĩ độ, vd 21.06" inputmode="decimal" required>
+<input name="lon" placeholder="Kinh độ, vd 105.37" inputmode="decimal" required>
+<input class="full" name="h" placeholder="Độ cao chỗ ngắm (m)" inputmode="numeric" required>
+<button type="submit">Thêm điểm</button>
+</form>
+
+<h2>Cách chấm điểm</h2>
+<p>Với mỗi điểm, trang lấy dự báo theo giờ của ba mô hình (ECMWF, GFS, ICON) ở các tầng khí quyển, quy ra độ cao thật, rồi xem quanh giờ mặt trời mọc. Điểm cao khi: không khí dưới chỗ đứng rất ẩm (gần bão hòa, dễ thành mây hoặc sương), còn ngay tại chỗ đứng khô hơn (mình đứng trên mây chứ không ở trong mây), có lớp nghịch nhiệt giữ mây lại dưới thung lũng, gió nhẹ, và trời phía trên ít mây tầng giữa và tầng cao. Điểm cuối là trung bình ba mô hình; ba mô hình càng lệch nhau thì càng nên dè dặt.</p>
+<p>Mô hình có ô lưới khoảng 9 đến 25 km nên không thấy hết sương ở từng thung lũng nhỏ. Tọa độ và độ cao các điểm có sẵn là gần đúng; dòng "địa hình" cho biết độ cao mô hình địa hình ở tọa độ đó để bạn đối chiếu.</p>
+<p>Số liệu thời tiết: <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0).</p>
+</div>
+</main>
+<script>
+{
+// SCORE-START
+const LEVELS=[1000,975,950,925,900,850,800,750,700,650,600,550,500];
+const MODELS=[["ecmwf_ifs025","ECMWF"],["gfs_seamless","GFS"],["icon_seamless","ICON"]];
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+function interp(prof,z,key){
+  for(let i=0;i<prof.length-1;i++){const a=prof[i],b=prof[i+1];
+    if(z>=a.z&&z<=b.z){const t=(z-a.z)/(b.z-a.z||1);return a[key]+(b[key]-a[key])*t}}
+  return null}
+// prof: [{z,t,rh,ws}] sorted by z; sfc: {low,mid,high,rh2}
+function scoreHour(prof,H,sfc){
+  prof=prof.filter(p=>[p.z,p.t,p.rh].every(Number.isFinite)).sort((a,b)=>a.z-b.z);
+  if(prof.length<4||prof[0].z>H-80||prof[prof.length-1].z<H+300)return null;
+  let below=prof.filter(p=>p.z>=H-1100&&p.z<=H-80);
+  if(!below.length)below=prof.filter(p=>p.z>=H-1600&&p.z<=H-80).slice(-1);
+  if(!below.length)return null;
+  const rhB=Math.max(...below.map(p=>p.rh));
+  const rhS=interp(prof,H,"rh"),tS=interp(prof,H,"t");
+  let wS=interp(prof.filter(p=>Number.isFinite(p.ws)),H,"ws");if(wS==null)wS=10;
+  const above=prof.filter(p=>p.z>=H+150&&p.z<=H+1500);
+  const rhA=above.length?above.reduce((s,p)=>s+p.rh,0)/above.length:60;
+  // biggest temperature rise with height between H-1200 and H+300
+  const zone=prof.filter(p=>p.z>=H-1200&&p.z<=H+300);
+  let dT=-9;for(let i=0;i<zone.length-1;i++)dT=Math.max(dT,zone[i+1].t-zone[i].t);
+  const f=Math.max(clamp((rhB-85)/12,0,1),0.35*clamp((sfc.low||0)/80,0,1)*(rhS<90?1:0));
+  const s=clamp((96-rhS)/12,0,1);
+  const inv=clamp((dT+1.5)/4.5,0,1);
+  const w=clamp(1-(wS-12)/23,0,1);
+  const sky=Math.min(clamp(1-(0.8*(sfc.mid||0)+0.4*(sfc.high||0))/100,0,1),0.4+0.6*clamp((95-rhA)/20,0,1));
+  const score=100*Math.pow(f,0.7)*s*(0.7+0.3*inv)*(0.7+0.3*w)*(0.6+0.4*sky);
+  return {score,f,s,inv,w,sky,rhB,rhS,rhA,dT,wS,tS,mid:sfc.mid,high:sfc.high,low:sfc.low}}
+function reason(c){
+  const out=[];
+  if(c.s<0.25)out.push(`chỗ đứng ẩm ${Math.round(c.rhS)}%, dễ bị mây phủ kín`);
+  else if(c.f<0.3)out.push(`dưới thung lũng khá khô (ẩm nhất ${Math.round(c.rhB)}%), khó thành mây`);
+  else if(c.rhB<88)out.push(`mô hình báo mây thấp ${Math.round(c.low)}% nhưng tầng dưới chân chỉ ẩm ${Math.round(c.rhB)}%`);
+  else out.push(`dưới chân ẩm ${Math.round(c.rhB)}%, chỗ đứng ${Math.round(c.rhS)}%`);
+  if(c.dT>0.3)out.push(`có nghịch nhiệt (ấm lên ${c.dT.toFixed(1)}°C)`);
+  else if(c.f>0.5&&c.s>0.4)out.push("không có nghịch nhiệt rõ");
+  if(c.wS>25)out.push(`gió mạnh ${Math.round(c.wS)} km/h`);
+  else if(c.wS<12)out.push("gió nhẹ");
+  if(c.sky<0.5)out.push("trời trên cao nhiều mây");
+  return out.join(", ")}
+function tier(x){return x>=70?[5,"Rất cao"]:x>=50?[4,"Cao"]:x>=30?[3,"Trung bình"]:x>=15?[2,"Thấp"]:[1,"Rất thấp"]}
+// SCORE-END
+
+const SPOTS=[
+ {n:"Ba Vì – đỉnh Vua",lat:21.0583,lon:105.3664,h:1296,a:"Hà Nội"},
+ {n:"Núi Viên Nam",lat:20.957,lon:105.452,h:1031,a:"Hà Nội – Phú Thọ"},
+ {n:"Tam Đảo – thị trấn",lat:21.457,lon:105.644,h:930,a:"Phú Thọ"},
+ {n:"Hang Kia – Pà Cò",lat:20.742,lon:104.897,h:900,a:"Phú Thọ"},
+ {n:"Mộc Châu – đỉnh Pha Luông",lat:20.708,lon:104.527,h:1880,a:"Sơn La"},
+ {n:"Tà Xùa",lat:21.31,lon:104.47,h:1700,a:"Sơn La"},
+ {n:"Mẫu Sơn",lat:21.8771,lon:107.0043,h:1541,a:"Lạng Sơn"},
+ {n:"Fansipan",lat:22.3033,lon:103.775,h:3143,a:"Lào Cai"},
+ {n:"Đèo Ô Quy Hồ",lat:22.355,lon:103.776,h:2000,a:"Lào Cai"},
+ {n:"Y Tý",lat:22.645,lon:103.62,h:2000,a:"Lào Cai"}];
+const HN=[21.0285,105.8542];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let custom=[];try{custom=JSON.parse(localStorage.getItem("bm-custom")||"[]")}catch(e){}
+let day=0,data=null,loaded=false;
+function spots(){return SPOTS.concat(custom.map(c=>({...c,a:"Điểm của bạn",mine:true})))}
+function dist(lat,lon){const R=6371,r=Math.PI/180,dl=(lat-HN[0])*r,dn=(lon-HN[1])*r;
+  const x=Math.sin(dl/2)**2+Math.cos(HN[0]*r)*Math.cos(lat*r)*Math.sin(dn/2)**2;
+  const km=2*R*Math.asin(Math.sqrt(x));
+  const b=(Math.atan2(Math.sin(dn)*Math.cos(lat*r),Math.cos(HN[0]*r)*Math.sin(lat*r)-Math.sin(HN[0]*r)*Math.cos(lat*r)*Math.cos(dn))/r+360)%360;
+  const dirs=["bắc","đông bắc","đông","đông nam","nam","tây nam","tây","tây bắc"];
+  return `${Math.round(km)} km về phía ${dirs[Math.round(b/45)%8]} Hà Nội`}
+function url(list){
+  const hv=["cloud_cover_low","cloud_cover_mid","cloud_cover_high","relative_humidity_2m"];
+  LEVELS.forEach(l=>hv.push(`temperature_${l}hPa`,`relative_humidity_${l}hPa`,`geopotential_height_${l}hPa`,`wind_speed_${l}hPa`));
+  const q=new URLSearchParams({latitude:list.map(s=>s.lat).join(","),longitude:list.map(s=>s.lon).join(","),
+    hourly:hv.join(","),daily:"sunrise",models:MODELS.map(m=>m[0]).join(","),timezone:"Asia/Bangkok",forecast_days:"5",wind_speed_unit:"kmh"});
+  return "https://api.open-meteo.com/v1/forecast?"+q}
+function evalSpot(r,sp){
+  // r: one location result. returns per day {sunrise, models:{name:comp}, mean}
+  const days=[];const sk=Object.keys(r.daily).find(k=>k.startsWith("sunrise")&&r.daily[k]&&r.daily[k][0]);const sr=sk?r.daily[sk]:[];
+  for(let d=0;d<sr.length;d++){
+    const t=sr[d];const hh=+t.slice(11,13),mm=+t.slice(14,16);
+    const date=t.slice(0,10);const hours=[hh+(mm>=30?1:0),hh+(mm>=30?1:0)-1];
+    const res={sunrise:t.slice(11,16),date,models:{}};
+    for(const [m,label] of MODELS){
+      const comps=[];
+      for(const H of hours){
+        const key=`${date}T${String(H).padStart(2,"0")}:00`;const i=r.hourly.time.indexOf(key);if(i<0)continue;
+        const g=v=>{const a=r.hourly[`${v}_${m}`];return a?a[i]:null};
+        const prof=LEVELS.map(l=>({p:l,z:g(`geopotential_height_${l}hPa`),t:g(`temperature_${l}hPa`),rh:g(`relative_humidity_${l}hPa`),ws:g(`wind_speed_${l}hPa`)}));
+        const c=scoreHour(prof,sp.h,{low:g("cloud_cover_low"),mid:g("cloud_cover_mid"),high:g("cloud_cover_high")});
+        if(c)comps.push({c,prof})}
+      if(comps.length){const best=comps.reduce((a,b)=>b.c.score>a.c.score?b:a);
+        res.models[label]={score:comps.reduce((s,x)=>s+x.c.score,0)/comps.length,c:best.c,prof:best.prof}}}
+    const v=Object.values(res.models).map(x=>x.score);
+    res.mean=v.length?v.reduce((a,b)=>a+b,0)/v.length:null;res.n=v.length;
+    res.spread=v.length>1?Math.max(...v)-Math.min(...v):0;
+    days.push(res)}
+  return days}
+function dayLabel(date,i){const d=new Date(date+"T12:00:00");const w=["CN","Th 2","Th 3","Th 4","Th 5","Th 6","Th 7"][d.getDay()];
+  const now=new Date();const today=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`;
+  const diff=Math.round((d-new Date(today+"T12:00:00"))/864e5);
+  return [diff===0?"Sáng nay":diff===1?"Sáng mai":w,`${d.getDate()}/${d.getMonth()+1}`]}
+function drawDays(){
+  const dates=data[0].days.map(x=>x.date);
+  $("days").innerHTML=dates.map((dt,i)=>{const [a,b]=dayLabel(dt,i);return `<button type="button" data-d="${i}" aria-pressed="${i===day}">${a}<small>${b}</small></button>`}).join("")}
+function profSvg(prof,H){
+  const P=prof.filter(p=>[p.z,p.t,p.rh].every(Number.isFinite)&&p.z>H-1600&&p.z<H+1600).sort((a,b)=>a.z-b.z);
+  if(P.length<2)return "";
+  const W=320,Ht=200,z0=H-1500,z1=H+1500,y=z=>Ht-(z-z0)/(z1-z0)*Ht;
+  const tMin=Math.min(...P.map(p=>p.t))-1,tMax=Math.max(...P.map(p=>p.t))+1;
+  const xt=t=>20+(t-tMin)/(tMax-tMin)*(W/2-30),xr=r=>W/2+10+r/100*(W/2-20);
+  const line=(f)=>P.map((p,i)=>`${i?"L":"M"}${f(p).toFixed(1)} ${y(p.z).toFixed(1)}`).join(" ");
+  const bands=P.map(p=>p.rh>=92?`<rect x="${W/2+10}" y="${(y(p.z)-8).toFixed(1)}" width="${W/2-20}" height="16" fill="#9fb4cc" opacity=".35"/>`:"").join("");
+  return `<svg class="prof" viewBox="0 0 ${W} ${Ht+20}" role="img" aria-label="Nhiệt độ và độ ẩm theo độ cao">
+  ${bands}<line x1="0" x2="${W}" y1="${y(H)}" y2="${y(H)}" stroke="#f2a541" stroke-width="2" stroke-dasharray="5 4"/>
+  <text x="${W-4}" y="${y(H)-5}" text-anchor="end" font-size="11" fill="#f2a541">chỗ đứng ${H} m</text>
+  <path d="${line(p=>xt(p.t))}" fill="none" stroke="#e07a3a" stroke-width="2.5"/>
+  <path d="${line(p=>xr(p.rh))}" fill="none" stroke="#3a7bd5" stroke-width="2.5"/>
+  <text x="20" y="${Ht+16}" font-size="11" fill="#e07a3a">nhiệt độ ${tMin.toFixed(0)}…${tMax.toFixed(0)}°C</text>
+  <text x="${W/2+10}" y="${Ht+16}" font-size="11" fill="#3a7bd5">độ ẩm 0…100%</text></svg>`}
+function render(){
+  if(!data)return;
+  const rows=data.map(s=>({s,d:s.days[day]})).filter(x=>x.d);
+  rows.sort((a,b)=>(b.d.mean??-1)-(a.d.mean??-1));
+  $("list").innerHTML=rows.map((x,i)=>{
+    const {s,d}=x;const sp=s.spot;
+    if(d.mean==null)return `<div class="spot"><div class="name">${esc(sp.n)}</div><div class="sub">Không đủ số liệu tầng cao cho điểm này.</div></div>`;
+    const [tn,tl]=tier(d.mean);const col=`var(--s${tn})`;
+    const top=Object.entries(d.models).sort((a,b)=>b[1].score-a[1].score);
+    const mid=top[Math.floor(top.length/2)][1];
+    const conf=d.spread>35?" · các mô hình lệch nhau nhiều":"";
+    return `<div class="spot"><div class="top"><div class="rank" style="background:${col}">${i+1}</div>
+    <div><div class="name">${esc(sp.n)}</div><div class="sub">${esc(sp.a)} · cao ${sp.h.toLocaleString("vi-VN")} m · mặt trời mọc ${d.sunrise}</div>
+    <div class="sub">${esc(dist(sp.lat,sp.lon))}${s.dem!=null?` · địa hình ${Math.round(s.dem)} m`:""}</div></div>
+    <div class="score"><b style="color:${col}">${Math.round(d.mean)}</b><span>${tl}</span></div></div>
+    <p class="why">${esc(reason(mid.c))}${conf}.</p>
+    <div class="models">${top.map(([k,v])=>`${k} ${Math.round(v.score)}`).join(" · ")}</div>
+    <details><summary>Xem lát cắt khí quyển</summary>${profSvg(mid.prof,sp.h)}
+    <div class="sub">Dải xám là tầng gần bão hòa (dễ có mây). Đường cam là nhiệt độ: chỗ nào đi lên khi lên cao là nghịch nhiệt. Mây tầng giữa ${Math.round(mid.c.mid??0)}%, tầng cao ${Math.round(mid.c.high??0)}%, gió ở chỗ đứng ${Math.round(mid.c.wS)} km/h.</div>
+    ${sp.mine?`<button class="del" type="button" data-del="${esc(sp.n)}">Xóa điểm này</button>`:""}</details></div>`}).join("")}
+async function load(){
+  $("upd").textContent="Đang tải dự báo…";
+  const list=spots();
+  try{
+    const r=await fetch(url(list));if(!r.ok)throw new Error("HTTP "+r.status);
+    let j=await r.json();if(!Array.isArray(j))j=[j];
+    data=j.map((x,i)=>({spot:list[i],dem:x.elevation,days:evalSpot(x,list[i])}));
+    const n=new Date();$("upd").textContent=`Cập nhật ${n.getHours()}:${String(n.getMinutes()).padStart(2,"0")}, trung bình ECMWF, GFS, ICON`;
+    if(!loaded){loaded=true;const n2=new Date();const t2=`${n2.getFullYear()}-${String(n2.getMonth()+1).padStart(2,"0")}-${String(n2.getDate()).padStart(2,"0")}`;
+      if(data[0].days[0]&&data[0].days[0].date===t2&&n2.getHours()>=8)day=1}
+    drawDays();render();
+  }catch(e){$("list").innerHTML=`<div class="err">Không tải được dự báo (${esc(e.message)}). Kiểm tra mạng rồi bấm Tải lại.</div>`;$("upd").textContent=""}}
+$("days").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;day=+b.dataset.d;drawDays();render()});
+$("reload").addEventListener("click",load);
+$("list").addEventListener("click",e=>{const b=e.target.closest("[data-del]");if(!b)return;custom=custom.filter(c=>c.n!==b.dataset.del);try{localStorage.setItem("bm-custom",JSON.stringify(custom))}catch(_){}load()});
+$("add").addEventListener("submit",e=>{e.preventDefault();const f=new FormData(e.target);
+  const c={n:String(f.get("n")).trim().slice(0,60),lat:parseFloat(String(f.get("lat")).replace(",",".")),lon:parseFloat(String(f.get("lon")).replace(",",".")),h:parseInt(f.get("h"),10)};
+  if(!c.n||!(Math.abs(c.lat)<=90)||!(Math.abs(c.lon)<=180)||!(c.h>0&&c.h<9000))return;
+  custom.push(c);try{localStorage.setItem("bm-custom",JSON.stringify(custom))}catch(_){}e.target.reset();load()});
+load();
+}
+</script>
+</body>
+</html>
