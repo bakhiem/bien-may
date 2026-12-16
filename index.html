@@ -81,6 +81,16 @@ form.plf button{grid-column:auto;padding:0 18px}
 .row.nr .act{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .row.nr .act .gps{padding:6px 12px;min-height:36px;font-size:14px;text-decoration:none;display:inline-flex;align-items:center}
 .gps.more{margin:8px 0 2px}
+.nchips{margin:0 0 6px}
+.nchips button{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:6px 12px;min-height:44px;font:inherit;font-size:14px;cursor:pointer;line-height:1.15;text-align:center}
+.nchips button small{display:block;color:var(--mute);font-size:12px}
+.nchips button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.nchips button[aria-pressed=true] small{color:inherit;opacity:.8}
+.pills{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.pills i{font-style:normal;font-size:13px;padding:3px 9px;border-radius:999px;background:light-dark(#eef2f7,#1f3150);color:var(--ink)}
+.pills i.ok{background:light-dark(#dff3e4,#1d3d2a)}
+.pills i.mid{background:light-dark(#fff1cf,#3d3417)}
+.pills i.bad{background:light-dark(#fde0dc,#45221f)}
 .rk{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:15px}
 .sbnote{display:block;width:100%;border:0;text-align:start;font:inherit;font-size:15px;cursor:pointer}
 .best{background:linear-gradient(90deg,#fff1df,#ffe3d3);color:#3b1f0e;border-radius:16px;padding:12px 14px;margin-bottom:10px;font-size:15px}
@@ -756,7 +766,7 @@ function meteorRow(D){const mo=meteorOn(D.date);if(!mo)return "";const {sh,N}=mo
 // ---- Điểm ngắm sao gần chỗ bạn: tìm trên OpenStreetMap (đỉnh núi có tên, điểm ngắm cảnh, khu cắm trại) trong 70 km,
 // ước độ tối theo khoảng cách tới thành phố, thị trấn (càng đông dân thì ánh đèn càng lan xa), lưu trên máy 7 ngày
 const NEAR_R=70,NEAR_MS=7*864e5,OVP=["https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter"];
-let near=null,nreq=0,nearErr=null,nearBusy=null,nearAll=false;
+let near=null,nreq=0,nearErr=null,nearBusy=null,nearAll=false,nnight=0;
 async function overpass(q){let last;for(const u of OVP){const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),30000);
   try{const r=await fetch(u+"?data="+encodeURIComponent(q),{signal:ac.signal});clearTimeout(tm);if(r.ok)return await r.json();last=new Error("HTTP "+r.status)}catch(e){clearTimeout(tm);last=e}}throw last}
 function lightR(t){const pop=parseInt(String(t.population||"").replace(/\D/g,""),10);
@@ -799,6 +809,16 @@ function skyCloud(lat,lon,hrs,H){if(!sky||sky.k!==skyKey())return null;
   const h=sky.res[i]&&sky.res[i].hourly;if(!h||!h.time)return null;
   const v=hrs.map(x=>h.time.indexOf(x)).filter(k=>k>=0).map(k=>effCloud(h,k,H)).filter(x=>x!=null);
   return v.length?v.reduce((a,b)=>a+b,0)/v.length:null}
+// Trăng trong đêm date (20 giờ đến 4 giờ sáng): độ sáng, phần thời gian trăng trên trời, giờ mọc, lặn
+function moonNight(date,lat,lon){const t0=Date.parse(date+"T13:00:00Z");let up=0,n=0,ill=0,pv=null;const ev=[];
+  for(let k=0;k<=48;k++){const t=t0+k*6e5,d=dJ(t),s=sunAt(d),m=moonAt(d);let a=altAz(m.ra,m.dec,d,lat,lon)[0];a-=0.95*cD(a);
+    if(k===24)ill=(1-cD(m.lam-s.L))/2;n++;if(a>0)up++;if(pv!=null){if(pv<0&&a>=0)ev.push("mọc "+hm(t));if(pv>=0&&a<0)ev.push("lặn "+hm(t))}pv=a}
+  return {ill,up:up/n,ev}}
+function moonLine(M){const p=Math.round(M.ill*100);
+  if(M.ill<0.1||M.up===0)return M.ill<0.1?"Không có trăng, trời tối.":`Trăng sáng ${p}% nhưng không lên trời trong đêm.`;
+  return `Trăng sáng ${p}%${M.ev.length?`, ${M.ev.join(", ")}`:M.up>=0.99?", trên trời cả đêm":""}${M.ill>=0.5&&M.up>0.5?", sao mờ đi nhiều":""}.`}
+const WD=["CN","Th 2","Th 3","Th 4","Th 5","Th 6","Th 7"];
+function nightName(i,date){if(i===0)return "Đêm nay";if(i===1)return "Đêm mai";return WD[new Date(date+"T12:00:00Z").getUTCDay()]}
 function nearHtml(){
   const head=`<h2 class="sbh">Điểm ngắm sao gần bạn</h2>`,k=pkey(place);
   if(!near||near.k!==k){
@@ -806,18 +826,24 @@ function nearHtml(){
     if(nearBusy!==k)setTimeout(loadNearby);return head+`<div class="gpsbox">Đang tìm đỉnh núi, điểm ngắm cảnh quanh đây trên bản đồ, có khi mất 10 đến 20 giây…</div>`}
   if(!near.list.length)return head+`<div class="sub">Không tìm thấy đỉnh núi, điểm ngắm cảnh hay khu cắm trại nào có tên trong vòng ${NEAR_R} km.</div>`;
   if(!sky||sky.k!==skyKey()){if(!skyErr&&skyBusy!==skyKey())setTimeout(loadSky)}
-  const tn=tonight(),hrs=[20,21,22,23,24,25,26,27].map(h=>`${addDay(tn,Math.floor(h/24))}T${String(h%24).padStart(2,"0")}:00`);
-  const L=near.list.map((c,i)=>{const cl=skyCloud(c.lat,c.lon,hrs,c.h||0);return {c,i,cl,v:cl==null?c.base:c.base*(0.35+0.65*(1-cl/100))}}).sort((a,b)=>b.v-a.v);
-  const show=nearAll?L:L.slice(0,5);
-  const dk=c=>c.dark>=0.85?"trời tối, xa đèn thành phố":c.town?(c.dark>=0.5?`khá tối, cách ${c.town[0]} ${c.town[1]} km`:`còn ánh đèn ${c.town[0]} (${c.town[1]} km)`):"khá tối";
-  return head+`<div class="sub tn">Trong vòng ${NEAR_R} km, xếp theo độ tối, độ cao và mây đêm nay (20 giờ đến 4 giờ sáng).</div><div class="ov">${show.map((x,j)=>{const c=x.c,[n,tl]=tier(x.v);
+  const tn=tonight(),N=7;if(nnight>=N)nnight=0;
+  const ds=[...Array(N)].map((_,i)=>addDay(tn,i)),date=ds[nnight];
+  const chips=`<div class="schips nchips">${ds.map((d,i)=>{const x=new Date(d+"T12:00:00Z");
+    return `<button type="button" data-nn="${i}" aria-pressed="${i===nnight}">${nightName(i,d)}<small>${x.getUTCDate()}/${x.getUTCMonth()+1}</small></button>`}).join("")}</div>`;
+  const hrs=[20,21,22,23,24,25,26,27].map(h=>`${addDay(date,Math.floor(h/24))}T${String(h%24).padStart(2,"0")}:00`);
+  const M=moonNight(date,place.lat,place.lon),mf=1-0.4*M.ill*M.up;
+  const L=near.list.map((c,i)=>{const cl=skyCloud(c.lat,c.lon,hrs,c.h||0);return {c,i,cl,v:(cl==null?c.base:c.base*Math.pow(1-cl/100,1.5))*mf}}).sort((a,b)=>b.v-a.v);
+  const show=nearAll?L:L.slice(0,5),wait=L.every(x=>x.cl==null);
+  const dk=c=>c.dark>=0.85?"Trời tối":c.town?(c.dark>=0.5?`Khá tối, cách ${c.town[0]} ${c.town[1]} km`:`Còn đèn ${c.town[0]} ${c.town[1]} km`):"Khá tối";
+  const cc=v=>v<=20?"ok":v<=50?"mid":"bad";
+  return head+chips+`<div class="sub tn">${nightLab(date).replace(/^đ/,"Đ")}, trong vòng ${NEAR_R} km, xếp theo mây (20 giờ đến 4 giờ sáng), độ tối và độ cao. ${moonLine(M)}${wait&&!skyErr?" Đang tải mây…":""}</div><div class="ov">${show.map((x,j)=>{const c=x.c,[n,tl]=tier(x.v);
     return `<div class="row nr"><span class="rk" style="background:var(--s${n})">${j+1}</span><span><span class="t">${esc(c.n)}</span>
-      <span class="w">${esc([c.ty,c.h?`cao ${c.h.toLocaleString("vi-VN")} m`:"",`cách bạn ${c.dist} km`].filter(Boolean).join(" · "))}</span>
-      <span class="w">${esc(dk(c))} · ${x.cl==null?"đang tải mây":`mây đêm nay ${Math.round(x.cl)}%`}</span>
+      <span class="w">${esc([c.ty,`cách bạn ${c.dist} km`].join(" · "))}</span>
+      <span class="pills">${x.cl==null?`<i>Chưa có dự báo mây</i>`:`<i class="${cc(x.cl)}">Mây ${Math.round(x.cl)}%</i>`}${c.h?`<i>Cao ${c.h.toLocaleString("vi-VN")} m</i>`:""}<i class="${c.dark>=0.85?"ok":c.dark>=0.5?"":"bad"}">${esc(dk(c))}</i></span>
       <span class="act"><button type="button" class="gps" data-np="${x.i}">Xem dự báo</button><a class="gps" href="https://www.google.com/maps/dir/?api=1&amp;destination=${c.lat},${c.lon}" target="_blank" rel="noopener">Chỉ đường</a></span></span>
       <span class="r">${bar(n)}${tl}</span></div>`}).join("")}</div>
     ${L.length>5?`<button type="button" class="gps more" data-nmore>${nearAll?"Thu gọn":`Xem thêm ${L.length-5} điểm`}</button>`:""}
-    <div class="sub">Điểm lấy từ OpenStreetMap; độ tối là ước tính theo khoảng cách tới thành phố, thị trấn. Trước khi đi, xem đường lên và chỗ đó có cho ở lại ban đêm không.</div>`}
+    <div class="sub">Điểm lấy từ OpenStreetMap; độ tối là ước tính theo khoảng cách tới thành phố, thị trấn. Dự báo mây xa hơn 3 ngày kém chắc chắn hơn. Trước khi đi, xem đường lên và chỗ đó có cho ở lại ban đêm không.</div>`}
 // ---- Tìm địa điểm: bỏ dấu cũng được, bỏ chữ xã/huyện/tỉnh..., dán tọa độ cũng được; hỏi hai nguồn rồi gộp
 const fold=s=>String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/đ/g,"d").replace(/Đ/g,"D").toLowerCase().replace(/[^a-z0-9 ]+/g," ").replace(/\s+/g," ").trim();
 const PREFIX=/^(xa|huyen|tinh|thon|ban|phuong|thi tran|thi xa|quan|thanh pho|tp|lang|xom|ap|khu)\s+/;
@@ -883,6 +909,7 @@ $("list").addEventListener("click",e=>{if(e.target.closest("[data-gps]")){gpsNot
   if(e.target.closest("[data-gpsx]")){gpsNote=false;render();return}
   const np=e.target.closest("[data-np]");if(np){const c=near&&near.list[+np.dataset.np];if(c){choose({n:c.n,a:c.ty,lat:c.lat,lon:c.lon,h:c.h||null});window.scrollTo(0,0)}return}
   if(e.target.closest("[data-nmore]")){nearAll=!nearAll;render();return}
+  {const b=e.target.closest("[data-nn]");if(b){nnight=+b.dataset.nn;render();return}}
   const g=e.target.closest("[data-go]");if(g){if(g.dataset.sb)msel=g.dataset.sb;setMode(+g.dataset.go);return}
   const b=e.target.closest("[data-del]");if(!b)return;custom=custom.filter(c=>c.n!==b.dataset.del);try{localStorage.setItem("bm-custom",JSON.stringify(custom))}catch(_){}drawPicker();load()});
 $("add").addEventListener("submit",e=>{e.preventDefault();const f=new FormData(e.target);
