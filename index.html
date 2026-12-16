@@ -400,7 +400,7 @@ function render(){
     return cardHtml(i+1,colOf(d),sp.n,`${esc(sp.a)} · cao ${sp.h.toLocaleString("vi-VN")} m · ${esc(md.when(D))}`,
       `${esc(dist(sp.lat,sp.lon))}${s.dem!=null?` · địa hình ${Math.round(s.dem)} m`:""}`,d,md,D,sp.h,
       sp.mine?`<button class="del" type="button" data-del="${esc(sp.n)}">Xóa điểm này</button>`:"")}).join("")}
-function showErr(e){$("list").innerHTML=`<div class="err">Không tải được dự báo (${esc(e.message)}). Kiểm tra mạng rồi bấm Tải lại.</div>`;$("upd").textContent=""}
+function showErr(e){$("list").innerHTML=`<div class="err">${e.message==="HTTP 429"?"Nguồn số liệu Open-Meteo đang tạm giới hạn lượt tải từ mạng của bạn. Đợi một lúc rồi bấm Tải lại.":`Không tải được dự báo (${esc(e.message)}). Kiểm tra mạng rồi bấm Tải lại.`}</div>`;$("upd").textContent=""}
 async function load(){
   const list=spots();const my=++req;
   if(!isPlace())$("upd").textContent="Đang tải dự báo…";
