@@ -40,6 +40,7 @@ form.plf button{grid-column:auto;padding:0 18px}
 .gps{justify-self:start;font-weight:600}
 .plhead{font-size:15px;color:var(--mute)}
 .plhead b{color:var(--ink);font-size:17px}
+.locask{display:grid;gap:8px;justify-items:start;margin:8px 0 10px}
 .ov{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
 .row{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:12px;align-items:center;padding:13px 14px;width:100%;background:none;border:0;border-top:1px solid var(--line);color:inherit;font:inherit;text-align:start;cursor:pointer}
 .row:first-child{border-top:0}
@@ -133,6 +134,9 @@ form button{grid-column:1/-1;min-height:44px;border:0;border-radius:10px;backgro
 {
 // SCORE-START
 const LEVELS=[1000,975,950,925,900,850,800,750,700,650,600,550,500];
+// độ cao chuẩn gần đúng (m) của từng tầng, để chỉ xin những tầng cần cho chỗ đứng cao nhất
+const STDZ={1000:110,975:320,950:540,925:760,900:990,850:1460,800:1950,750:2470,700:3010,650:3600,600:4200,550:4900,500:5600};
+function levelsFor(hMax){const out=[];for(const l of LEVELS){out.push(l);if(STDZ[l]>=hMax+1600)break}return out}
 const MODELS=[["ecmwf_ifs025","ECMWF"],["gfs_seamless","GFS"],["icon_seamless","ICON"]];
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 function interp(prof,z,key){
@@ -290,7 +294,7 @@ function dist(lat,lon){const R=6371,r=Math.PI/180,dl=(lat-HN[0])*r,dn=(lon-HN[1]
   return `${Math.round(km)} km về phía ${dirs[Math.round(b/45)%8]} Hà Nội`}
 function url(list){
   const hv=["cloud_cover_low","cloud_cover_mid","cloud_cover_high"];
-  LEVELS.forEach(l=>hv.push(`temperature_${l}hPa`,`relative_humidity_${l}hPa`,`geopotential_height_${l}hPa`,`wind_speed_${l}hPa`));
+  levelsFor(Math.max(...list.map(s=>Number.isFinite(s.h)?s.h:3000))).forEach(l=>hv.push(`temperature_${l}hPa`,`relative_humidity_${l}hPa`,`geopotential_height_${l}hPa`,`wind_speed_${l}hPa`));
   const q=new URLSearchParams({latitude:list.map(s=>s.lat).join(","),longitude:list.map(s=>s.lon).join(","),
     hourly:hv.join(","),daily:"sunrise,sunset",models:MODELS.map(m=>m[0]).join(","),timezone:"Asia/Bangkok",forecast_days:"5",wind_speed_unit:"kmh"});
   return "https://api.open-meteo.com/v1/forecast?"+q}
@@ -336,6 +340,8 @@ let place=null;try{place=JSON.parse(localStorage.getItem("bm-place")||"null")}ca
 let pickOpen=false,askGps=false;
 if(!place||!Number.isFinite(place.lat)||!Number.isFinite(place.lon)){place=HANOI;askGps=true}
 else if(place.gps)askGps=true;
+// hỏi vị trí ít nhất một lần, kể cả khi trước đây đã chọn sẵn một địa điểm
+try{if(!localStorage.getItem("bm-gps-asked"))askGps=true}catch(_){}
 let pdata=null,preq=0,found=[];
 const SKEL='<div class="skel"></div><div class="skel"></div><div class="skel"></div>';
 const stamp=()=>{const n=new Date();return `Cập nhật ${n.getHours()}:${String(n.getMinutes()).padStart(2,"0")}, trung bình ECMWF, GFS, ICON`};
@@ -400,15 +406,37 @@ function render(){
     return cardHtml(i+1,colOf(d),sp.n,`${esc(sp.a)} · cao ${sp.h.toLocaleString("vi-VN")} m · ${esc(md.when(D))}`,
       `${esc(dist(sp.lat,sp.lon))}${s.dem!=null?` · địa hình ${Math.round(s.dem)} m`:""}`,d,md,D,sp.h,
       sp.mine?`<button class="del" type="button" data-del="${esc(sp.n)}">Xóa điểm này</button>`:"")}).join("")}
-function showErr(e){$("list").innerHTML=`<div class="err">${e.message==="HTTP 429"?"Nguồn số liệu Open-Meteo đang tạm giới hạn lượt tải từ mạng của bạn. Đợi một lúc rồi bấm Tải lại.":`Không tải được dự báo (${esc(e.message)}). Kiểm tra mạng rồi bấm Tải lại.`}</div>`;$("upd").textContent=""}
+function showErr(e){const why=e.why||"";
+  const msg=e.message!=="HTTP 429"?`Không tải được dự báo (${esc(e.message)}). Kiểm tra mạng rồi bấm Tải lại.`
+    :/Daily/i.test(why)?"Open-Meteo, nguồn số liệu miễn phí của trang, đã hết lượt cho mạng bạn đang dùng hôm nay. Thử lại ngày mai, hoặc đổi sang mạng khác (wifi hay 4G)."
+    :/Hourly/i.test(why)?"Open-Meteo, nguồn số liệu miễn phí của trang, đã hết lượt trong giờ này cho mạng bạn đang dùng. Thử lại sau, hoặc đổi sang mạng khác (wifi hay 4G)."
+    :"Open-Meteo đang tạm giới hạn lượt tải. Đợi khoảng 1 phút rồi bấm Tải lại.";
+  $("list").innerHTML=`<div class="err">${msg}</div>`;$("upd").textContent=""}
+// Lưu số liệu trên máy 1 giờ để mở lại hay đổi tab không phải tải lại; quá hạn mà tải lỗi thì vẫn dùng bản cũ (tối đa 12 giờ)
+const CACHE_MS=3600e3,STALE_MS=12*3600e3;
+let coolUntil=0,coolWhy="";
+async function getJSON(u,key){
+  let old=null;try{old=JSON.parse(localStorage.getItem("bmc-"+key)||"null")}catch(_){}
+  if(old&&old.u===u&&Date.now()-old.t<CACHE_MS)return {j:old.j,t:old.t};
+  const stale=old&&old.u===u&&Date.now()-old.t<STALE_MS?old:null;
+  try{
+    if(Date.now()<coolUntil)throw Object.assign(new Error("HTTP 429"),{why:coolWhy});
+    const r=await fetch(u);
+    if(!r.ok){let why="";if(r.status===429){try{why=(await r.json()).reason||""}catch(_){}
+        coolWhy=why;coolUntil=Date.now()+(/Minutely/i.test(why)?65e3:/Hourly/i.test(why)?15*60e3:3600e3)}
+      throw Object.assign(new Error("HTTP "+r.status),{why})}
+    const j=await r.json();
+    try{localStorage.setItem("bmc-"+key,JSON.stringify({u,t:Date.now(),j}))}catch(_){try{localStorage.removeItem("bmc-"+key)}catch(__){}}
+    return {j,t:Date.now()}
+  }catch(e){if(stale)return {j:stale.j,t:stale.t,stale:true};throw e}}
+const stampAt=(t,stale)=>{const n=new Date(t);return `Cập nhật ${n.getHours()}:${String(n.getMinutes()).padStart(2,"0")}${stale?" (bản lưu trên máy, chưa tải được bản mới)":""}, trung bình ECMWF, GFS, ICON`};
 async function load(){
   const list=spots();const my=++req;
   if(!isPlace())$("upd").textContent="Đang tải dự báo…";
   try{
-    const r=await fetch(url(list));if(!r.ok)throw new Error("HTTP "+r.status);
-    let j=await r.json();if(my!==req)return;if(!Array.isArray(j))j=[j];
+    const g=await getJSON(url(list),"spots");let j=g.j;if(my!==req)return;if(!Array.isArray(j))j=[j];
     const all=j.map((x,i)=>({spot:list[i],dem:x.elevation,days:evalSpot(x,list[i])}));
-    data={list:all,at:stamp()};data[0]=all[0];
+    data={list:all,at:stampAt(g.t,g.stale)};data[0]=all[0];
     if(!loaded){loaded=true;day=defaultDayOf(all[0].days)}
     if(!isPlace()){drawDays();render()}else if(mode<0&&pdata)render();
   }catch(e){if(my!==req)return;if(isPlace()){spErr=true;if(mode<0&&pdata)render();return}showErr(e)}}
@@ -416,17 +444,22 @@ async function loadPlace(){
   const my=++preq;const p=place;
   $("upd").textContent="Đang tải dự báo…";if(!pdata)$("list").innerHTML=SKEL;
   try{
-    const r=await fetch(url([p]));if(!r.ok)throw new Error("HTTP "+r.status);
-    let j=await r.json();if(my!==preq)return;if(Array.isArray(j))j=j[0];
-    const sp={...p,h:Number.isFinite(p.h)?p.h:Math.round(j.elevation)};
-    pdata={spot:sp,dem:j.elevation,days:evalSpot(j,sp),at:stamp()};
+    if(!Number.isFinite(p.h)&&!Number.isFinite(p.dem)){
+      const e=await getJSON("https://api.open-meteo.com/v1/elevation?"+new URLSearchParams({latitude:p.lat,longitude:p.lon}),"elev");
+      if(my!==preq)return;const z=e.j&&e.j.elevation&&e.j.elevation[0];
+      if(Number.isFinite(z)){p.dem=Math.round(z);if(place.lat===p.lat&&place.lon===p.lon){place.dem=p.dem;try{localStorage.setItem("bm-place",JSON.stringify(p))}catch(_){}}}}
+    const g=await getJSON(url([{...p,h:Number.isFinite(p.h)?p.h:p.dem}]),"place");let j=g.j;if(my!==preq)return;if(Array.isArray(j))j=j[0];
+    const base=place.lat===p.lat&&place.lon===p.lon?place:p;
+    const sp={...base,h:Number.isFinite(p.h)?p.h:Math.round(j.elevation)};
+    pdata={spot:sp,dem:j.elevation,days:evalSpot(j,sp),at:stampAt(g.t,g.stale)};
     if(isPlace())render();
     extras(p,my);
   }catch(e){if(my!==preq||!isPlace())return;showErr(e)}}
 // ---- Tổng quan "Hôm nay" ----
 let gpsNote=false,pextra=null,spErr=false;
 function gps(fail){
-  if(!navigator.geolocation){fail&&fail();return}
+  try{localStorage.setItem("bm-gps-asked","1")}catch(_){}
+  if(!navigator.geolocation||!window.isSecureContext){fail&&fail({code:-1});return}
   navigator.geolocation.getCurrentPosition(async pos=>{
     const lat=+pos.coords.latitude.toFixed(4),lon=+pos.coords.longitude.toFixed(4);
     gpsNote=false;choose({n:"Vị trí của bạn",a:"",lat,lon,h:null,gps:true});
@@ -435,13 +468,13 @@ function gps(fail){
       place={...place,n,a:[j.city!==n?j.city:"",j.principalSubdivision].filter(Boolean).join(", ")};
       try{localStorage.setItem("bm-place",JSON.stringify(place))}catch(_){}
       if(pdata)pdata.spot={...pdata.spot,n:place.n,a:place.a};drawDays();if(isPlace())render()}catch(_){}},
-    ()=>fail&&fail(),{enableHighAccuracy:false,timeout:15000,maximumAge:600000})}
+    err=>fail&&fail(err||{}),{enableHighAccuracy:false,timeout:15000,maximumAge:600000})}
 async function extras(p,my){
   const q={latitude:p.lat,longitude:p.lon,timezone:"Asia/Bangkok"};
-  const get=u=>fetch(u).then(r=>r.ok?r.json():null).catch(()=>null);
+  const get=(u,k)=>getJSON(u,k).then(x=>x.j).catch(()=>null);
   const [wx,aq]=await Promise.all([
-    get("https://api.open-meteo.com/v1/forecast?"+new URLSearchParams({...q,current:"temperature_2m,weather_code",daily:"temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code",forecast_days:"2"})),
-    get("https://air-quality-api.open-meteo.com/v1/air-quality?"+new URLSearchParams({...q,current:"us_aqi,pm2_5"}))]);
+    get("https://api.open-meteo.com/v1/forecast?"+new URLSearchParams({...q,current:"temperature_2m,weather_code",daily:"temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code",forecast_days:"2"}),"wx"),
+    get("https://air-quality-api.open-meteo.com/v1/air-quality?"+new URLSearchParams({...q,current:"us_aqi,pm2_5"}),"aq")]);
   if(my!==preq)return;pextra={wx,aq};if(mode<0&&pdata)render()}
 function km(a,b){const R=6371,r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lon-a.lon)*r;
   const x=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
@@ -489,7 +522,10 @@ function renderOverview(){
   const best=scored.sort((a,b)=>b.v-a.v)[0];
   const lead=best&&best.v>=50?`Đáng xem nhất ở đây: <b>${best.md.name.toLowerCase()} ${best.lab.toLowerCase()}</b> (${best.tl.toLowerCase()}).`
     :"Ở đây chưa có gì nổi bật trong lần tới. Từng mục ở dưới.";
-  const note=gpsNote?`<div class="sub">Chưa lấy được vị trí của bạn nên đang xem ${esc(sp.n)}. Bấm tên địa điểm ở trên để đổi, hoặc cho phép trang dùng vị trí.</div>`:"";
+  const why=gpsNote==="denied"?"Trang chưa được phép dùng vị trí. Bấm nút dưới, hoặc mở cài đặt của trình duyệt (trên iPhone: Cài đặt › Quyền riêng tư › Dịch vụ định vị) cho phép lại."
+    :gpsNote==="none"?"Trình duyệt này không cho trang lấy vị trí. Nếu bạn đang mở trong Zalo, Messenger hay Facebook, hãy mở bằng Safari hoặc Chrome."
+    :gpsNote?"Chưa lấy được vị trí, thử lại hoặc bấm tên địa điểm ở trên để tìm theo tên.":"";
+  const note=place.gps?"":`<div class="locask">${why?`<div class="sub">${why}</div>`:""}<button type="button" class="gps" data-gps>Dùng vị trí hiện tại của tôi</button></div>`;
   $("list").innerHTML=placeHead(sp)+note+`<div class="best">${lead}</div><div class="ov">${rows.join("")}</div>
     <div class="sub">Bấm một mục để xem 5 ngày tới. Không khí: dữ liệu Copernicus CAMS qua Open-Meteo.</div>`}
 function choose(p){
@@ -520,14 +556,16 @@ $("plGps").addEventListener("click",()=>{
   $("plRes").innerHTML='<span class="sub">Đang lấy vị trí…</span>';
   gps(()=>{$("plRes").innerHTML='<span class="sub">Không lấy được vị trí. Hãy cho phép trang dùng vị trí, hoặc tìm theo tên.</span>'})});
 $("reload").addEventListener("click",()=>isPlace()?loadPlace():load());
-$("list").addEventListener("click",e=>{const g=e.target.closest("[data-go]");if(g){setMode(+g.dataset.go);return}
+$("list").addEventListener("click",e=>{if(e.target.closest("[data-gps]")){gpsNote=false;e.target.closest("[data-gps]").textContent="Đang lấy vị trí…";gps(gpsFail);return}
+  const g=e.target.closest("[data-go]");if(g){setMode(+g.dataset.go);return}
   const b=e.target.closest("[data-del]");if(!b)return;custom=custom.filter(c=>c.n!==b.dataset.del);try{localStorage.setItem("bm-custom",JSON.stringify(custom))}catch(_){}drawPicker();load()});
 $("add").addEventListener("submit",e=>{e.preventDefault();const f=new FormData(e.target);
   const c={n:String(f.get("n")).trim().slice(0,60),lat:parseFloat(String(f.get("lat")).replace(",",".")),lon:parseFloat(String(f.get("lon")).replace(",",".")),h:parseInt(f.get("h"),10)};
   if(!c.n||!(Math.abs(c.lat)<=90)||!(Math.abs(c.lon)<=180)||!(c.h>0&&c.h<9000))return;
   custom.push(c);try{localStorage.setItem("bm-custom",JSON.stringify(custom))}catch(_){}e.target.reset();drawPicker();load()});
 drawModes();drawDays();drawPicker();if(isPlace())loadPlace();else load();
-if(askGps)gps(()=>{if(!place.gps&&mode<0){gpsNote=true;render()}});
+const gpsFail=err=>{if(place.gps)return;gpsNote=err&&err.code===1?"denied":err&&err.code===-1?"none":"fail";if(mode<0)render()};
+if(askGps&&mode<0)gps(gpsFail);
 }
 </script>
 </body>
