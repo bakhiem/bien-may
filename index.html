@@ -30,6 +30,16 @@ main{max-width:900px;margin:0 auto;padding:0 16px 40px}
 .days button[aria-pressed=true] small{color:#3b2a10}
 .days button.pick{background:var(--acc);color:#1b1206;text-align:start}
 .days button.pick small{color:#3b2a10}
+.days.pl{display:grid;gap:10px;overflow:visible}
+.plcard{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:16px;padding:10px 12px;box-shadow:0 2px 8px #0002}
+.plcard .pin{width:22px;height:22px;flex:none;color:#e07a3a}
+.plcard .pn{flex:1;min-width:0}
+.plcard b{display:block;font-size:17px;line-height:1.25}
+.plcard small{display:block;color:var(--mute);font-size:13px;line-height:1.35}
+.days .plcard button.chg{flex:none;border:1px solid var(--line);background:var(--bg);box-shadow:none;border-radius:999px;padding:8px 14px;min-height:40px;font:600 14px "Be Vietnam Pro",sans-serif}
+.dgrid{display:grid;gap:6px}
+.days .dgrid button{padding:8px 2px;font-size:13.5px;white-space:nowrap;text-align:center}
+.days .dgrid button small{font-size:12px}
 .place{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px;display:grid;gap:10px}
 .place[hidden]{display:none}
 form.plf{grid-template-columns:minmax(0,1fr) auto;margin:0}
@@ -350,8 +360,14 @@ const stamp=()=>{const n=new Date();return `Cập nhật ${n.getHours()}:${Strin
 function drawModes(){
   $("modes").innerHTML=[{name:"Tổng hợp"},...MODES].map((m,k)=>{const i=k-1;return `<button type="button" data-m="${i}" aria-pressed="${i===mode}">${m.name}</button>`}).join("")}
 function drawDays(){
+  $("days").className="days"+(isPlace()?" pl":"");
   if(isPlace()){
-    $("days").innerHTML=`<button type="button" class="pick" data-pick aria-expanded="${pickOpen}">${esc(place.n)}<small>Đổi địa điểm</small></button>`+(mode<0?dayChips():"");return}
+    const sp=pdata&&pdata.spot&&pdata.spot.lat===place.lat&&pdata.spot.lon===place.lon?pdata.spot:place;
+    const sub=[sp.a,Number.isFinite(sp.h)?`cao ${sp.h.toLocaleString("vi-VN")} m`:"",Math.hypot(sp.lat-HN[0],sp.lon-HN[1])>0.05?dist(sp.lat,sp.lon):""].filter(Boolean).join(" · ");
+    const ch=mode<0?dayChips():"";
+    $("days").innerHTML=`<div class="plcard"><svg class="pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s7-7.5 7-12a7 7 0 0 0-14 0c0 4.5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>
+      <span class="pn"><b>${esc(place.n)}</b>${sub?`<small>${esc(sub)}</small>`:""}</span><button type="button" class="chg" data-pick aria-expanded="${pickOpen}">Đổi chỗ</button></div>`+
+      (ch?`<div class="dgrid" style="grid-template-columns:repeat(${pdata.days.length},minmax(0,1fr))">${ch}</div>`:"");return}
   if(!data){$("days").innerHTML="";return}
   const dates=data[0].days.map(x=>x.date);
   $("days").innerHTML=dates.map((dt,i)=>{const [a,b]=dayLabel(dt);return `<button type="button" data-d="${i}" aria-pressed="${i===day}">${a}<small>${b}</small></button>`}).join("")}
@@ -396,8 +412,8 @@ function render(){
     if(!pdata)return;
     const sp=pdata.spot;const from=defaultDayOf(pdata.days);
     $("upd").textContent=pdata.at;
-    const head=`<div class="plhead"><b>${esc(sp.n)}</b>${sp.a?` · ${esc(sp.a)}`:""} · cao ${sp.h.toLocaleString("vi-VN")} m${place.h==null?" (theo bản đồ địa hình)":""}${Math.hypot(sp.lat-HN[0],sp.lon-HN[1])>0.05?` · ${esc(dist(sp.lat,sp.lon))}`:""}</div>`;
-    $("list").innerHTML=head+pdata.days.slice(from).map(D=>{const d=D.modes[mode];const [a,b]=dayLabel(D.date);
+    drawDays();
+    $("list").innerHTML=pdata.days.slice(from).map(D=>{const d=D.modes[mode];const [a,b]=dayLabel(D.date);
       return cardHtml(+b.split("/")[0],colOf(d),`${a} ${b}`,esc(md.when(D)),"",d,md,D,sp.h)}).join("");
     return}
   if(!data)return;
@@ -566,7 +582,7 @@ function renderOverview(){
     :gpsNote==="none"?"Trình duyệt này không cho trang lấy vị trí. Nếu bạn đang mở trong Zalo, Messenger hay Facebook, hãy mở bằng Safari hoặc Chrome."
     :gpsNote?"Chưa lấy được vị trí, thử lại hoặc bấm tên địa điểm ở trên để tìm theo tên.":"";
   const note=place.gps?"":`<div class="locask">${why?`<div class="sub">${why}</div>`:""}<button type="button" class="gps" data-gps>Dùng vị trí hiện tại của tôi</button></div>`;
-  $("list").innerHTML=placeHead(sp)+note+`<div class="best">${lead}</div><div class="ov">${rows.concat(past).join("")}</div>
+  $("list").innerHTML=note+`<div class="best">${lead}</div><div class="ov">${rows.concat(past).join("")}</div>
     <div class="sub">Chọn ngày ở trên để xem ngày khác. Bấm một mục để xem cả 5 ngày của mục đó. Không khí: dữ liệu Copernicus CAMS qua Open-Meteo.</div>`}
 // ---- Tìm địa điểm: bỏ dấu cũng được, bỏ chữ xã/huyện/tỉnh..., dán tọa độ cũng được; hỏi hai nguồn rồi gộp
 const fold=s=>String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/đ/g,"d").replace(/Đ/g,"D").toLowerCase().replace(/[^a-z0-9 ]+/g," ").replace(/\s+/g," ").trim();
@@ -593,7 +609,9 @@ async function searchPlaces(q){
       return {n,a:a2.join(", "),lat:+(+x.lat).toFixed(5),lon:+(+x.lon).toFixed(5),h:null,vn:true,osm:true}})).catch(()=>[]);
   const all=(await Promise.all([nm,om])).flat();
   const seen=[];const out=[];
-  for(const p of all){const k=fold(p.n);if(seen.some(s=>s.k===k&&Math.abs(s.lat-p.lat)<0.03&&Math.abs(s.lon-p.lon)<0.03))continue;seen.push({k,lat:p.lat,lon:p.lon});out.push(p)}
+  const plain=t=>!/[^\x00-\x7f]/.test(t);
+  for(const p of all){const k=fold(p.n);const d=seen.find(s=>s.k===k&&Math.abs(s.lat-p.lat)<0.08&&Math.abs(s.lon-p.lon)<0.08);
+    if(d){if(plain(d.p.n)&&!plain(p.n))d.p.n=p.n;if(!d.p.a&&p.a)d.p.a=p.a;continue}seen.push({k,lat:p.lat,lon:p.lon,p});out.push(p)}
   const score=p=>{const n=fold(p.n).replace(PREFIX,""),a=fold(p.a);let s=0;
     if(n===nameF)s+=6;else if(n.startsWith(nameF)||nameF.startsWith(n))s+=3;else if(n.includes(nameF))s+=2;
     for(const w of ctx)if(a.includes(w)||n.includes(w))s+=3;
