@@ -120,7 +120,7 @@ form button{grid-column:1/-1;min-height:44px;border:0;border-radius:10px;backgro
 </form>
 
 <h2>Cách chấm điểm</h2>
-<p>Tab "Hôm nay" lấy vị trí của bạn (nếu bạn cho phép) và tóm tắt lần bình minh, hoàng hôn, trời trong, ngắm sao, biển mây sắp tới ở đó, kèm thời tiết và không khí. Tên chỗ đứng lấy từ BigDataCloud; chất lượng không khí là dự báo mô hình CAMS qua Open-Meteo. Biển mây xếp hạng các đỉnh có sẵn. Bình minh, hoàng hôn, trời trong và ngắm sao xem 5 ngày tới cho một địa điểm bạn chọn (tìm theo tên, vị trí hiện tại, hoặc một đỉnh có sẵn). Với địa điểm tìm theo tên, độ cao chỗ đứng lấy theo bản đồ địa hình.</p>
+<p>Tab "Hôm nay" lấy vị trí của bạn (nếu bạn cho phép) và tóm tắt lần bình minh, hoàng hôn, trời trong, ngắm sao, biển mây sắp tới ở đó, kèm thời tiết và không khí. Tên chỗ đứng lấy từ BigDataCloud; chất lượng không khí là dự báo mô hình CAMS qua Open-Meteo. Số liệu của mỗi chỗ được lưu trên máy 1 giờ: trong giờ đó mở lại không phải tải, bấm Tải lại thì lấy bản mới. Biển mây xếp hạng các đỉnh có sẵn. Bình minh, hoàng hôn, trời trong và ngắm sao xem 5 ngày tới cho một địa điểm bạn chọn (tìm theo tên, vị trí hiện tại, hoặc một đỉnh có sẵn). Với địa điểm tìm theo tên, độ cao chỗ đứng lấy theo bản đồ địa hình.</p>
 <p>Trang lấy dự báo theo giờ của ba mô hình (ECMWF, GFS, ICON) ở các tầng khí quyển, quy ra độ cao thật so với chỗ đứng của bạn, chấm từng mô hình rồi lấy trung bình. Ba mô hình càng lệch nhau thì càng nên dè dặt.</p>
 <p><b>Biển mây</b> (quanh giờ mặt trời mọc): cao khi không khí dưới chỗ đứng rất ẩm (dễ thành mây hoặc sương), còn ngay tại chỗ đứng khô hơn (mình đứng trên mây chứ không ở trong mây), có nghịch nhiệt giữ mây lại dưới thung lũng, gió nhẹ, và trời phía trên ít mây.</p>
 <p><b>Bình minh, hoàng hôn</b> (quanh giờ mặt trời mọc hoặc lặn): màu đẹp nhất khi có mây tầng giữa hoặc tầng cao phủ khoảng nửa bầu trời để bắt nắng, còn chỗ đứng và tầng ngay trên không bị mây che mặt trời. Trời quang hẳn được khoảng 35 điểm vì thấy mặt trời nhưng ít màu; trời u ám thì điểm thấp. Mô hình không thấy mây ở chân trời cách xa vài chục km, nên kiểu này khó đoán nhất.</p>
@@ -412,48 +412,63 @@ function showErr(e){const why=e.why||"";
     :/Hourly/i.test(why)?"Open-Meteo, nguồn số liệu miễn phí của trang, đã hết lượt trong giờ này cho mạng bạn đang dùng. Thử lại sau, hoặc đổi sang mạng khác (wifi hay 4G)."
     :"Open-Meteo đang tạm giới hạn lượt tải. Đợi khoảng 1 phút rồi bấm Tải lại.";
   $("list").innerHTML=`<div class="err">${msg}</div>`;$("upd").textContent=""}
-// Lưu số liệu trên máy 1 giờ để mở lại hay đổi tab không phải tải lại; quá hạn mà tải lỗi thì vẫn dùng bản cũ (tối đa 12 giờ)
-const CACHE_MS=3600e3,STALE_MS=12*3600e3;
+// Số liệu lưu trên máy theo từng chỗ, dùng được 1 giờ. Trong 1 giờ thì mở lại hay đổi tab không tải lại (bấm Tải lại thì tải mới ngay);
+// quá 1 giờ thì tự tải mới, tải lỗi mới hiện tạm bản cũ kèm ghi chú.
+const CACHE_MS=3600e3;
 let coolUntil=0,coolWhy="";
-async function getJSON(u,key){
-  let old=null;try{old=JSON.parse(localStorage.getItem("bmc-"+key)||"null")}catch(_){}
-  if(old&&old.u===u&&Date.now()-old.t<CACHE_MS)return {j:old.j,t:old.t};
-  const stale=old&&old.u===u&&Date.now()-old.t<STALE_MS?old:null;
+const ckey=k=>"bmc-"+k;
+function cacheIdx(){try{return JSON.parse(localStorage.getItem("bmc-idx")||"[]")}catch(_){return []}}
+function cachePut(key,val){
+  let idx=cacheIdx().filter(k=>k!==key);idx.unshift(key);
+  const drop=idx.slice(12);idx=idx.slice(0,12);
+  try{drop.forEach(k=>localStorage.removeItem(ckey(k)))}catch(_){}
+  for(let tries=0;tries<12;tries++){
+    try{localStorage.setItem(ckey(key),JSON.stringify(val));localStorage.setItem("bmc-idx",JSON.stringify(idx));return}
+    catch(_){const k=idx.pop();if(!k||k===key)return;try{localStorage.removeItem(ckey(k))}catch(__){}}}}
+async function getJSON(u,key,force){
+  let old=null;try{old=JSON.parse(localStorage.getItem(ckey(key))||"null")}catch(_){}
+  if(old&&old.u!==u)old=null;
+  if(old&&!force&&Date.now()-old.t<CACHE_MS)return {j:old.j,t:old.t,cached:true};
   try{
     if(Date.now()<coolUntil)throw Object.assign(new Error("HTTP 429"),{why:coolWhy});
     const r=await fetch(u);
     if(!r.ok){let why="";if(r.status===429){try{why=(await r.json()).reason||""}catch(_){}
         coolWhy=why;coolUntil=Date.now()+(/Minutely/i.test(why)?65e3:/Hourly/i.test(why)?15*60e3:3600e3)}
       throw Object.assign(new Error("HTTP "+r.status),{why})}
-    const j=await r.json();
-    try{localStorage.setItem("bmc-"+key,JSON.stringify({u,t:Date.now(),j}))}catch(_){try{localStorage.removeItem("bmc-"+key)}catch(__){}}
-    return {j,t:Date.now()}
-  }catch(e){if(stale)return {j:stale.j,t:stale.t,stale:true};throw e}}
-const stampAt=(t,stale)=>{const n=new Date(t);return `Cập nhật ${n.getHours()}:${String(n.getMinutes()).padStart(2,"0")}${stale?" (bản lưu trên máy, chưa tải được bản mới)":""}, trung bình ECMWF, GFS, ICON`};
-async function load(){
+    const j=await r.json();const t=Date.now();cachePut(key,{u,t,j});
+    return {j,t}
+  }catch(e){if(old)return {j:old.j,t:old.t,cached:true,failed:e};throw e}}
+const pkey=p=>`${(+p.lat).toFixed(3)},${(+p.lon).toFixed(3)}`;
+function stampAt(g){const n=new Date(g.t),hm=`${n.getHours()}:${String(n.getMinutes()).padStart(2,"0")}`;
+  const sameDay=n.toDateString()===new Date().toDateString();
+  let s=`Số liệu tải lúc ${hm}${sameDay?" hôm nay":` ngày ${n.getDate()}/${n.getMonth()+1}`}`;
+  if(g.failed)s+=" · chưa tải được bản mới, đang xem tạm bản cũ";
+  return s+" · trung bình ECMWF, GFS, ICON"}
+const fresh=days=>{const t=todayStr();const f=days.filter(D=>D.date>=t);return f.length?f:days};
+async function load(force){
   const list=spots();const my=++req;
   if(!isPlace())$("upd").textContent="Đang tải dự báo…";
   try{
-    const g=await getJSON(url(list),"spots");let j=g.j;if(my!==req)return;if(!Array.isArray(j))j=[j];
-    const all=j.map((x,i)=>({spot:list[i],dem:x.elevation,days:evalSpot(x,list[i])}));
-    data={list:all,at:stampAt(g.t,g.stale)};data[0]=all[0];
+    const g=await getJSON(url(list),"spots",force);let j=g.j;if(my!==req)return;if(!Array.isArray(j))j=[j];
+    const all=j.map((x,i)=>({spot:list[i],dem:x.elevation,days:fresh(evalSpot(x,list[i]))}));
+    data={list:all,at:stampAt(g)};data[0]=all[0];
     if(!loaded){loaded=true;day=defaultDayOf(all[0].days)}
     if(!isPlace()){drawDays();render()}else if(mode<0&&pdata)render();
   }catch(e){if(my!==req)return;if(isPlace()){spErr=true;if(mode<0&&pdata)render();return}showErr(e)}}
-async function loadPlace(){
+async function loadPlace(force){
   const my=++preq;const p=place;
   $("upd").textContent="Đang tải dự báo…";if(!pdata)$("list").innerHTML=SKEL;
   try{
     if(!Number.isFinite(p.h)&&!Number.isFinite(p.dem)){
-      const e=await getJSON("https://api.open-meteo.com/v1/elevation?"+new URLSearchParams({latitude:p.lat,longitude:p.lon}),"elev");
+      const e=await getJSON("https://api.open-meteo.com/v1/elevation?"+new URLSearchParams({latitude:p.lat,longitude:p.lon}),"e:"+pkey(p));
       if(my!==preq)return;const z=e.j&&e.j.elevation&&e.j.elevation[0];
       if(Number.isFinite(z)){p.dem=Math.round(z);if(place.lat===p.lat&&place.lon===p.lon){place.dem=p.dem;try{localStorage.setItem("bm-place",JSON.stringify(p))}catch(_){}}}}
-    const g=await getJSON(url([{...p,h:Number.isFinite(p.h)?p.h:p.dem}]),"place");let j=g.j;if(my!==preq)return;if(Array.isArray(j))j=j[0];
+    const g=await getJSON(url([{...p,h:Number.isFinite(p.h)?p.h:p.dem}]),"p:"+pkey(p),force);let j=g.j;if(my!==preq)return;if(Array.isArray(j))j=j[0];
     const base=place.lat===p.lat&&place.lon===p.lon?place:p;
     const sp={...base,h:Number.isFinite(p.h)?p.h:Math.round(j.elevation)};
-    pdata={spot:sp,dem:j.elevation,days:evalSpot(j,sp),at:stampAt(g.t,g.stale)};
+    pdata={spot:sp,dem:j.elevation,days:fresh(evalSpot(j,sp)),at:stampAt(g)};
     if(isPlace())render();
-    extras(p,my);
+    extras(p,my,force);
   }catch(e){if(my!==preq||!isPlace())return;showErr(e)}}
 // ---- Tổng quan "Hôm nay" ----
 let gpsNote=false,pextra=null,spErr=false;
@@ -469,12 +484,12 @@ function gps(fail){
       try{localStorage.setItem("bm-place",JSON.stringify(place))}catch(_){}
       if(pdata)pdata.spot={...pdata.spot,n:place.n,a:place.a};drawDays();if(isPlace())render()}catch(_){}},
     err=>fail&&fail(err||{}),{enableHighAccuracy:false,timeout:15000,maximumAge:600000})}
-async function extras(p,my){
+async function extras(p,my,force){
   const q={latitude:p.lat,longitude:p.lon,timezone:"Asia/Bangkok"};
-  const get=(u,k)=>getJSON(u,k).then(x=>x.j).catch(()=>null);
+  const get=(u,k)=>getJSON(u,k+pkey(p),force).then(x=>x.j).catch(()=>null);
   const [wx,aq]=await Promise.all([
-    get("https://api.open-meteo.com/v1/forecast?"+new URLSearchParams({...q,current:"temperature_2m,weather_code",daily:"temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code",forecast_days:"2"}),"wx"),
-    get("https://air-quality-api.open-meteo.com/v1/air-quality?"+new URLSearchParams({...q,current:"us_aqi,pm2_5"}),"aq")]);
+    get("https://api.open-meteo.com/v1/forecast?"+new URLSearchParams({...q,current:"temperature_2m,weather_code",daily:"temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code",forecast_days:"2"}),"w:"),
+    get("https://air-quality-api.open-meteo.com/v1/air-quality?"+new URLSearchParams({...q,current:"us_aqi,pm2_5"}),"a:")]);
   if(my!==preq)return;pextra={wx,aq};if(mode<0&&pdata)render()}
 function km(a,b){const R=6371,r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lon-a.lon)*r;
   const x=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
@@ -513,11 +528,13 @@ function renderOverview(){
     rows.push(`<button type="button" class="row" data-go="${i}">${icon(md.id)}<span><span class="t">${md.name}<small>${lab} · ${esc(md.when(D))}</small></span>
       <span class="w">${esc(md.why(midC(d)))}${d.spread>35?" · các mô hình lệch nhau nhiều":""}.</span></span><span class="r">${bar(n)}${tl}</span></button>`)}
   const wx=pextra&&pextra.wx,aq=pextra&&pextra.aq;
-  if(wx&&wx.daily){const dl=wx.daily,cur=wx.current||{};const t=[0,1].map(k=>`${k?"Mai":"Hôm nay"} ${Math.round(dl.temperature_2m_min[k])}–${Math.round(dl.temperature_2m_max[k])}°C, ${WX(dl.weather_code[k])}${dl.precipitation_probability_max[k]!=null?`, khả năng mưa ${dl.precipitation_probability_max[k]}%`:""}`);
-    rows.push(`<div class="row">${icon("wx")}<span><span class="t">Thời tiết${cur.temperature_2m!=null?`<small>bây giờ ${Math.round(cur.temperature_2m)}°C, ${WX(cur.weather_code)}</small>`:""}</span><span class="w">${t.join(". ")}.</span></span><span></span></div>`)}
+  const hhmm=c=>c&&c.time?`${c.time.slice(11,16)}${c.time.slice(0,10)===todayStr()?"":` ngày ${+c.time.slice(8,10)}/${+c.time.slice(5,7)}`}`:"";
+  if(wx&&wx.daily&&wx.daily.time){const dl=wx.daily,cur=wx.current||{};const td=todayStr();
+    const t=dl.time.map((d,k)=>[d,k]).filter(([d])=>d>=td).map(([d,k])=>`${d===td?"Hôm nay":"Mai"} ${Math.round(dl.temperature_2m_min[k])}–${Math.round(dl.temperature_2m_max[k])}°C, ${WX(dl.weather_code[k])}${dl.precipitation_probability_max[k]!=null?`, khả năng mưa ${dl.precipitation_probability_max[k]}%`:""}`);
+    rows.push(`<div class="row">${icon("wx")}<span><span class="t">Thời tiết${cur.temperature_2m!=null?`<small>lúc ${hhmm(cur)}: ${Math.round(cur.temperature_2m)}°C, ${WX(cur.weather_code)}</small>`:""}</span><span class="w">${t.length?t.join(". ")+".":"Số liệu đã cũ, bấm Tải lại."}</span></span><span></span></div>`)}
   else if(!pextra)rows.push(`<div class="row">${icon("wx")}<span><span class="t">Thời tiết</span><span class="w">Đang tải…</span></span><span></span></div>`);
   if(aq&&aq.current&&aq.current.us_aqi!=null){const v=aq.current.us_aqi,[n,tl]=aqTier(v);
-    rows.push(`<div class="row">${icon("aq")}<span><span class="t">Không khí<small>AQI ${Math.round(v)}${aq.current.pm2_5!=null?` · bụi mịn PM2.5 ${Math.round(aq.current.pm2_5)} µg/m³`:""}</small></span>
+    rows.push(`<div class="row">${icon("aq")}<span><span class="t">Không khí<small>lúc ${hhmm(aq.current)}: AQI ${Math.round(v)}${aq.current.pm2_5!=null?` · bụi mịn PM2.5 ${Math.round(aq.current.pm2_5)} µg/m³`:""}</small></span>
       <span class="w">Ước tính theo mô hình CAMS, không phải trạm đo.</span></span><span class="r">${bar(n)}${tl}</span></div>`)}
   const best=scored.sort((a,b)=>b.v-a.v)[0];
   const lead=best&&best.v>=50?`Đáng xem nhất ở đây: <b>${best.md.name.toLowerCase()} ${best.lab.toLowerCase()}</b> (${best.tl.toLowerCase()}).`
@@ -555,7 +572,7 @@ $("plGps").addEventListener("click",()=>{
   if(!navigator.geolocation){$("plRes").innerHTML='<span class="sub">Máy này không cho lấy vị trí.</span>';return}
   $("plRes").innerHTML='<span class="sub">Đang lấy vị trí…</span>';
   gps(()=>{$("plRes").innerHTML='<span class="sub">Không lấy được vị trí. Hãy cho phép trang dùng vị trí, hoặc tìm theo tên.</span>'})});
-$("reload").addEventListener("click",()=>isPlace()?loadPlace():load());
+$("reload").addEventListener("click",()=>{coolUntil=0;isPlace()?loadPlace(true):load(true)});
 $("list").addEventListener("click",e=>{if(e.target.closest("[data-gps]")){gpsNote=false;e.target.closest("[data-gps]").textContent="Đang lấy vị trí…";gps(gpsFail);return}
   const g=e.target.closest("[data-go]");if(g){setMode(+g.dataset.go);return}
   const b=e.target.closest("[data-del]");if(!b)return;custom=custom.filter(c=>c.n!==b.dataset.del);try{localStorage.setItem("bm-custom",JSON.stringify(custom))}catch(_){}drawPicker();load()});
