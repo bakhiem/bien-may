@@ -207,12 +207,15 @@ function scoreHour(prof,H,sfc){
   const zone=prof.filter(p=>p.z>=H-1200&&p.z<=H+300);
   let dT=-9;for(let i=0;i<zone.length-1;i++)dT=Math.max(dT,zone[i+1].t-zone[i].t);
   const f=Math.max(clamp((rhB-85)/12,0,1),0.35*clamp((sfc.low||0)/80,0,1)*(rhS<90?1:0));
-  const s=clamp((96-rhS)/12,0,1);
+  // độ ẩm cao hơn chỗ đứng 150 đến 400 m: khô hơn thì nhiều khả năng đỉnh mây nằm ngay dưới chân
+  const up=[H+150,H+275,H+400].map(z=>interp(prof,z,"rh")).filter(Number.isFinite);
+  const rhU=up.length?up.reduce((a,b)=>a+b,0)/up.length:rhS;
+  const s0=clamp((96-rhS)/12,0,1),s=s0+0.4*clamp((96-rhU)/12,0,1)*(1-s0);
   const inv=clamp((dT+1.5)/4.5,0,1);
   const w=clamp(1-(wS-12)/23,0,1);
   const sky=Math.min(clamp(1-(0.8*(sfc.mid||0)+0.4*(sfc.high||0))/100,0,1),0.4+0.6*clamp((95-rhA)/20,0,1));
-  const score=100*Math.pow(f,0.7)*s*(0.7+0.3*inv)*(0.7+0.3*w)*(0.6+0.4*sky);
-  return {score,f,s,inv,w,sky,rhB,rhS,rhA,dT,wS,tS,mid:sfc.mid||0,high:sfc.high||0,low:sfc.low||0}}
+  const score=100*Math.pow(f,0.7)*s*Math.max(0.8,0.7+0.3*inv)*(0.7+0.3*w)*(0.6+0.4*sky);
+  return {score,f,s,inv,w,sky,rhB,rhS,rhU,rhA,dT,wS,tS,mid:sfc.mid||0,high:sfc.high||0,low:sfc.low||0}}
 // --- shared numbers for the other kinds
 function metrics(prof,H,sfc){
   prof=clean(prof);
