@@ -99,6 +99,9 @@ form.plf button{grid-column:auto;padding:0 18px}
 .profbox h3{margin:0;font-size:16px;font-weight:700}
 .profbox .why{margin-top:4px}
 .prof{width:100%;max-width:420px;height:auto;display:block;margin-top:6px;color:var(--ink)}
+.prof .pk0{fill:light-dark(#9fd0f5,#24649e)}
+.prof .pk1{fill:light-dark(#a3adb9,#5e6b7b)}
+.prof .pk2{fill:light-dark(#ffffff,#eef2f6);stroke:light-dark(#8d9aab,#ffffff);stroke-width:1}
 .note{font-size:13.5px;color:var(--mute);margin-top:22px;line-height:1.55}
 .note h2{font-size:18px;color:var(--ink);margin:18px 0 6px}
 .err{background:#fde8e4;color:#7a2615;padding:12px;border-radius:12px}
@@ -441,9 +444,9 @@ function profSay(prof,H){const {m,inv,P}=profParts(prof,H);
 function profSvg(prof,H){
   const {z0,z1,m,inv}=profParts(prof,H);if(!m.length)return "";
   const W=320,Ht=240,y=z=>8+(z1-z)/(z1-z0)*(Ht-16),X0=58,X1=228;
-  const FILL=["#5aa0e6","#b8c4d2","#dfe6ee"],OP=[0.12,0.45,0.95],LAB=["khô","ẩm","mây"];
-  let s="";for(const x of m){s+=`<rect x="${X0}" y="${y(x.b).toFixed(1)}" width="${X1-X0}" height="${(y(x.a)-y(x.b)).toFixed(1)}" fill="${FILL[x.k]}" opacity="${OP[x.k]}"/>`;
-    if(y(x.a)-y(x.b)>=14)s+=`<text x="${X1+8}" y="${((y(x.a)+y(x.b))/2+4).toFixed(1)}" font-size="12" fill="currentColor">${LAB[x.k]}</text>`}
+  const LAB=["khô","ẩm","mây"];
+  let s="";for(const x of m){const yt=y(x.b),h=y(x.a)-yt,ym=yt+h/2;s+=`<rect class="pk${x.k}" x="${X0}" y="${yt.toFixed(1)}" width="${X1-X0}" height="${h.toFixed(1)}"/>`;
+    if(h>=14)s+=`<rect class="pk${x.k}" x="${X1+8}" y="${(ym-5).toFixed(1)}" width="10" height="10" rx="2"/><text x="${X1+23}" y="${(ym+4).toFixed(1)}" font-size="12" font-weight="600" fill="currentColor">${LAB[x.k]}</text>`}
   for(let z=Math.ceil(z0/500)*500;z<=z1;z+=500)s+=`<text x="${X0-6}" y="${(y(z)+4).toFixed(1)}" font-size="11" text-anchor="end" fill="currentColor" opacity=".7">${z.toLocaleString("vi-VN")} m</text><line x1="${X0}" x2="${X0+5}" y1="${y(z)}" y2="${y(z)}" stroke="currentColor" opacity=".4"/>`;
   if(inv)s+=`<line x1="${X0}" x2="${X1}" y1="${y(inv.z)}" y2="${y(inv.z)}" stroke="#e07a3a" stroke-width="1.5" stroke-dasharray="2 3"/>`;
   s+=`<line x1="${X0-4}" x2="${X1+4}" y1="${y(H)}" y2="${y(H)}" stroke="#f2a541" stroke-width="2.5"/><path d="M${X0+4} ${y(H)} l9 -14 l9 14z" fill="#f2a541"/>
@@ -459,7 +462,7 @@ function chip(lab,sub,v,on,attr,noBar){return `<button type="button" class="chip
 const chipRow=(label,html)=>html?`<div class="chips2" role="group" aria-label="${label}">${html}</div>`:"";
 // Phần "Mây nằm ở độ cao nào?" (giữ nguyên như trước)
 function profBlock(mid,H){return `<div class="profbox"><h3>Mây nằm ở độ cao nào?</h3><p class="why">${esc(profSay(mid.prof,H))}</p>${profSvg(mid.prof,H)}
-    <div class="sub">Màu trắng đậm là mây (độ ẩm từ 95%), xám nhạt là không khí ẩm dễ thành sương, xanh nhạt là khô. Vạch vàng là chỗ bạn đứng${profParts(mid.prof,H).inv?", vạch cam đứt là lớp ấm giữ mây lại":""}. Phủ cả bầu trời: mây thấp (dưới 2 km) ${Math.round(mid.c.low??0)}%, mây giữa (2 đến 6 km) ${Math.round(mid.c.mid??0)}%, mây cao (trên 6 km) ${Math.round(mid.c.high??0)}%. Gió ở chỗ đứng ${Math.round(mid.c.wS)} km/h.</div>
+    <div class="sub">Màu trắng là mây (độ ẩm từ 95%), xám là không khí ẩm dễ thành sương, xanh da trời là khô. Vạch vàng là chỗ bạn đứng${profParts(mid.prof,H).inv?", vạch cam đứt là lớp ấm giữ mây lại":""}. Phủ cả bầu trời: mây thấp (dưới 2 km) ${Math.round(mid.c.low??0)}%, mây giữa (2 đến 6 km) ${Math.round(mid.c.mid??0)}%, mây cao (trên 6 km) ${Math.round(mid.c.high??0)}%. Gió ở chỗ đứng ${Math.round(mid.c.wS)} km/h.</div>
     </div>`}
 function midOf(d){const top=Object.entries(d.models).sort((a,b)=>b[1].score-a[1].score);return top[Math.floor(top.length/2)][1]}
 function cardHtml(title,sub,d,md,D,H,del){
